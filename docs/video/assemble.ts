@@ -104,7 +104,7 @@ async function shotFrame(shot: string, out: string, caption: string): Promise<vo
     "-vf", [
       "scale=1920:945",
       "pad=1920:1080:0:67:color=0xf6f9f8",
-      dt(capFile, 26, "0x596e70", "120", 1028, REG),
+      dt(capFile, 24, "0x596e70", "120", 1028, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, out),
   ]);
 }
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
   await cards();
   const shots: [string, string, string][] = [
     ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 14:19 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
-    ["pay-locked.png", "locked.png", "Still frame after pressing Pay with Fiber — held payment (Received); timeline shows 0.708 s after payment (live page animates Pending → Locked → Received)"],
+    ["pay-locked.png", "locked.png", "After Pay with Fiber — held payment (Received); timeline shows 0.708 s after payment (live page animates Pending → Locked → Received)"],
     ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record fixture; Confirm registration"],
     ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.705 s after the confirm call), Fiber invoice amount"],
     ["registrar-mismatch.png", "mismatch.png", "Collect tab — the recorded second payment arrived: Student ID 20261324, ID mismatch; Refund available; Refund timeline (second payment)"],
