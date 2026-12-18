@@ -173,7 +173,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 ## 10. 완료 조건
 
 - [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 14:19 KST 실행, exit 0)
-- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 28개 검사 PASS)
+- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 29개 검사 PASS)
 - [x] 실제/목업 표가 README와 Evidence 화면에 있다.
 - [x] 제출문 8종이 `SUBMISSION.md`에 있다.
 - [x] 2분 57초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.

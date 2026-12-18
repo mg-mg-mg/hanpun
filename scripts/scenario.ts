@@ -412,6 +412,7 @@ async function main(): Promise<void> {
 
   const procs: Subprocess[] = [];
   let liveInvoiceHash: string | undefined;
+  let liveChannelId: string | undefined;
   const stopAll = async () => {
     for (const proc of procs) {
       proc.kill();
@@ -522,7 +523,7 @@ async function main(): Promise<void> {
       const registrarHeld = BigInt(r.offered_tlc_balance);
       if (parentHeld !== 0n || registrarHeld !== 0n) {
         throw new Error(
-          `channel ${p.channel_id.slice(0, 10)}… already has unresolved offered TLC (parent ${parentHeld.toString()} shannons, registrar ${registrarHeld.toString()} shannons) from an earlier hold that was neither settled nor cancelled. Cancel that invoice with cancel_invoice (payment_hash from the earlier run) or wait for its 3,600 s expiry before reusing this channel; to open a fresh channel instead run --reset-channel-state --fresh-channel --ack-funds-stranded (CKB locked in the old channel is not recovered).`,
+          `channel ${p.channel_id.slice(0, 10)}… already has unresolved offered TLC (parent ${parentHeld.toString()} shannons, registrar ${registrarHeld.toString()} shannons) from an earlier hold that was neither settled nor cancelled. Cancel that invoice with cancel_invoice (payment_hash from the earlier run) or wait for its 3,600 s expiry before reusing this channel; to open a fresh channel instead run --reset-channel-state --fresh-channel --force-reset-state --ack-funds-stranded (CKB locked in the old channel is not recovered).`,
         );
       }
     }
@@ -572,6 +573,7 @@ async function main(): Promise<void> {
     }
 
     const channelId = channel.channel_id;
+    liveChannelId = channelId;
     const fundingOutpoint = channel.channel_outpoint;
     let fundingConfirmMs: number;
     if (openedNow) {
@@ -685,9 +687,9 @@ async function main(): Promise<void> {
         registrarLocalBeforeCancel = regLocalBefore;
         offeredBeforeRegCancel = regOfferedBefore;
       }
+      liveInvoiceHash = hash; // 송금 전에 먼저 적는다 — send_payment 응답이 유실되어도 정리 단계가 이 해시를 안다.
       const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
-      liveInvoiceHash = hash;
       await waitInvoiceStatus(b, hash, "Received", 30_000);
       const lockMs = Date.now() - sendStarted; // send_payment 호출 직전 → Received 관측까지
       const arrivedIso = now();
@@ -886,14 +888,44 @@ async function main(): Promise<void> {
     console.log("lock", match?.lockMs, "ms · settle", match?.outcomeMs, "ms · cancel→TLC cleared", tlcClearedMs, "ms");
   } catch (error) {
     if (liveInvoiceHash !== undefined) {
+      const hash = liveInvoiceHash;
       try {
-        await b.call("cancel_invoice", [{ payment_hash: liveInvoiceHash }]);
-        console.log("cleanup: cancelled held invoice", liveInvoiceHash, "after failure — held funds returned to the payer");
+        await b.call("cancel_invoice", [{ payment_hash: hash }]);
+        await waitInvoiceStatus(b, hash, "Cancelled", 20_000);
+        // 취소 호출 성공만으로 반환됐다고 말하지 않고, 양쪽 채널의 offered TLC가 0으로 돌아오는지 확인한다.
+        let cleared = false;
+        let parentTlc = "unknown";
+        let registrarTlc = "unknown";
+        const until = Date.now() + 15_000;
+        while (Date.now() < until && liveChannelId !== undefined) {
+          const parentView = (await a.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels.find((item) => item.channel_id === liveChannelId);
+          const registrarView = (await b.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels.find((item) => item.channel_id === liveChannelId);
+          parentTlc = parentView?.offered_tlc_balance ?? "missing";
+          registrarTlc = registrarView?.offered_tlc_balance ?? "missing";
+          if (parentTlc !== "missing" && registrarTlc !== "missing" && BigInt(parentTlc) === 0n && BigInt(registrarTlc) === 0n) {
+            cleared = true;
+            break;
+          }
+          await sleep(700);
+        }
+        if (cleared) {
+          console.log("cleanup: cancelled held invoice", hash, "after failure — offered TLC verified back to 0 on both peers");
+        } else {
+          console.log("cleanup: cancel_invoice reported Cancelled for", hash, "but offered TLC was not verified back to 0 within 15 s (parent", parentTlc, ", registrar", registrarTlc, ") — check list_channels before reusing this channel");
+        }
       } catch (cleanupError) {
+        let status = "unknown";
+        try {
+          const invoice = await b.call<InvoiceView>("get_invoice", [{ payment_hash: hash }]);
+          status = invoice.status;
+        } catch {
+          // 상태 조회도 실패하면 unknown 그대로 안내한다.
+        }
         console.log(
-          "cleanup FAILED for held invoice",
-          liveInvoiceHash,
-          "— cancel it with cancel_invoice (payment_hash above) or wait for its expiry before reusing this channel:",
+          "cleanup FAILED for invoice",
+          hash,
+          "(observed status:",
+          status + ") — if it is Created or Received, cancel it with cancel_invoice (payment_hash above); if it is Paid it is already settled; otherwise wait for its expiry before reusing this channel:",
           String(cleanupError),
         );
       }

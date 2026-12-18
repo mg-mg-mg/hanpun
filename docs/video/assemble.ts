@@ -1,5 +1,5 @@
 // 데모 영상 조립 (1920x1080): 호스팅 화면 스크린샷(docs/screenshots) + 기록된 실행 로그(docs/video/run.log) + TTS 나레이션(n1..n10.mp3).
-// 필요: ffmpeg, ffprobe. 실행: bun docs/video/assemble.ts
+// 필요: bun, ffmpeg, ffprobe, Liberation 폰트(/usr/share/fonts/truetype/liberation — 아래 상수에 절대 경로로 박혀 있음). 실행: bun docs/video/assemble.ts
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

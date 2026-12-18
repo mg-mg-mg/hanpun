@@ -58,6 +58,7 @@ await click("Pay");
 await click("Pay with Fiber");
 await waitFor(() => (app?.querySelector(".chip")?.textContent ?? "").includes("Received"));
 check("Pay flow reaches Received (held)", (app?.querySelector(".chip")?.textContent ?? "").includes("Received"));
+check("Focus moves to Review as registrar after payment is received", (win.document.activeElement as unknown as HTMLElement | null)?.dataset.focusKey === "goto-collect");
 check("Review as registrar appears after payment", find("Review as registrar") !== undefined);
 
 await click("Review as registrar");
@@ -78,7 +79,9 @@ const mismatchLock = traceJson.evidence.scenarios[1]?.lockMs ?? 0;
 check("Refund timeline shows recorded timings", text().includes(`${mismatchLock / 1000} s after payment`) && text().includes(`${traceJson.evidence.offeredTlcClearedMs / 1000} s`));
 const mismatchHash = traceJson.evidence.scenarios[1]?.hash ?? "";
 const mismatchKrw = (traceJson.payments?.[1]?.amountKrw ?? 0).toLocaleString("en-US");
-check("Refund shows a dedicated second-payment refund receipt with its hash, amount and shortfall", mismatchHash !== "" && text().includes("Refund receipt") && text().includes(mismatchHash) && text().includes(mismatchKrw) && text().includes("Cancelled — full amount returned") && text().includes("shortfall 0 shannon"));
+const refundReceiptEl = win.document.querySelector("#app .refund-receipt");
+const refundReceiptText = refundReceiptEl?.textContent ?? "";
+check("Refund shows a dedicated second-payment refund receipt with its hash, amount and shortfall", refundReceiptEl !== null && mismatchHash !== "" && refundReceiptText.includes(mismatchHash) && refundReceiptText.includes(mismatchKrw) && refundReceiptText.includes("Cancelled — full amount returned") && refundReceiptText.includes("Shortfall") && refundReceiptText.includes("0 shannon"));
 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));

@@ -144,7 +144,7 @@ function pay() {
         <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run.</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
-        `<p class="hint">Funds are held, not taken: 1 CKB stays locked in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
+        `<p class="hint">When you press Pay with Fiber, 1 CKB is locked (held, not taken) in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
         <button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" ? "disabled" : ""}>${
           phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : "Locked…"
         } ${icon("arrow")}</button>`}
@@ -315,6 +315,8 @@ app.addEventListener("click", async event => {
     app.querySelector<HTMLElement>("nav [aria-pressed=true]")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   } else if (button.id === "pay" && phase === "pending" && !expiredNow()) {
+    // 비활성화로 포커스가 body로 떨어지지 않도록 먼저 고정 포커스 키가 있는 제목으로 옴긴다.
+    app.querySelector<HTMLElement>("[data-focus-fallback]")?.focus({ preventScroll: true });
     button.disabled = true;
     cancelReplay = replay(trace, ["posting", "locked", "waiting"], step => {
       if (expiredNow()) {
@@ -327,6 +329,8 @@ app.addEventListener("click", async event => {
       }
       phase = step.phase;
       if (tab !== "Evidence") render();
+      // 유입 후 다음 동작(Review as registrar)으로 키보드 포커스를 옴긴다.
+      if (step.phase === "waiting" && tab === "Pay") app.querySelector<HTMLElement>('[data-focus-key="goto-collect"]')?.focus({ preventScroll: true });
     });
   } else if (button.dataset.arrive !== undefined && phase === "paid" && !expiredOf(1)) {
     secondShown = true;
