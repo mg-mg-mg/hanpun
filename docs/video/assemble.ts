@@ -1,13 +1,13 @@
-// 데모 영상 조립 v2 (1920x1080): 실제 호스팅 화면 스크린샷 + 기록된 실행 터미널 출력 + TTS 나레이션.
-// 입력: n1..n10.mp3 (나레이션), 호스팅 화면 스크린샷 6장이 든 디렉터리(HANPUN_SHOTS, 기본 ./shots), ffmpeg·ffprobe.
+// 데모 영상 조립 (1920x1080): 호스팅 화면 스크린샷(docs/screenshots) + 기록된 실행 로그(docs/video/run.log) + TTS 나레이션(n1..n10.mp3).
+// 필요: ffmpeg, ffprobe. 실행: bun docs/video/assemble.ts
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const ROOT = new URL("./", import.meta.url).pathname;
 const FRAMES = join(ROOT, "frames2");
 const SEG = join(ROOT, "seg2");
-const SHOTS = process.env.HANPUN_SHOTS ?? join(ROOT, "shots");
+const SHOTS = join(ROOT, "..", "screenshots");
 const BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf";
 const REG = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf";
 const MONO = "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf";
@@ -63,28 +63,13 @@ async function cards(): Promise<void> {
       dt(join(FRAMES, "qsrc.txt"), 26, "0x596e70", "100", 1000, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, "problem.png"),
   ]);
-  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 12:32–12:33 KST");
-  await writeFile(
-    join(FRAMES, "term.txt"),
-    "$ FIBER_SECRET_KEY_PASSWORD=<pass> bun run scenario\n" +
-      "parent node 0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075ca4f10\n" +
-      "registrar node 03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc0193ecfbb\n" +
-      "parent wallet 10000 CKB · registrar wallet 10000 CKB\n" +
-      "2026-12-18T03:32:03.071Z channel NegotiatingFunding\n" +
-      "2026-12-18T03:32:06.078Z channel CollaboratingFundingTx\n" +
-      "2026-12-18T03:32:09.085Z channel AwaitingTxSignatures\n" +
-      "2026-12-18T03:33:18.190Z channel ChannelReady\n" +
-      "channel ready in 75131 ms\n" +
-      "20261234 settle lock 703 ms outcome 705 ms\n" +
-      "20261324 cancel lock 703 ms outcome 2 ms\n" +
-      "trace written trace.json\n" +
-      "lock 703 ms · settle 705 ms · cancel→TLC cleared 702 ms",
-  );
+  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 12:52–12:53 KST (docs/video/run.log)");
+  await writeFile(join(FRAMES, "term.txt"), await readFile(join(ROOT, "run.log"), "utf8"));
   await sh([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0d1514:s=1920x1080",
     "-vf", [
       dt(join(FRAMES, "term-head.txt"), 34, "0x7fd1c9", "90", 70),
-      dt(join(FRAMES, "term.txt"), 28, "0xd8ece8", "90", 160, MONO),
+      dt(join(FRAMES, "term.txt"), 30, "0xd8ece8", "90", 160, MONO),
     ].join(","), "-frames:v", "1", join(FRAMES, "terminal.png"),
   ]);
   await sh([
@@ -109,16 +94,17 @@ async function shotFrame(shot: string, out: string, caption: string): Promise<vo
   ]);
 }
 
-async function segment(name: string, frame: string, audio: string, seconds: number | null): Promise<void> {
+async function segment(name: string, frame: string, audio: string | null, seconds: number): Promise<void> {
   await mkdir(SEG, { recursive: true });
   const out = join(SEG, `${name}.mp4`);
-  const args = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", frame, "-i", audio];
+  const args = ["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", frame];
+  if (audio === null) args.push("-f", "lavfi", "-i", "anullsrc=channel_layout=mono:sample_rate=44100");
+  else args.push("-i", audio);
   args.push("-map", "0:v", "-map", "1:a");
-  args.push("-vf", "scale=1920:1080,fade=t=in:st=0:d=0.4,fade=t=out:st=" + Math.max(0.6, (seconds ?? 10) - 0.4).toFixed(2) + ":d=0.4,format=yuv420p");
+  args.push("-vf", "scale=1920:1080,fade=t=in:st=0:d=0.4,fade=t=out:st=" + Math.max(0.6, seconds - 0.4).toFixed(2) + ":d=0.4,format=yuv420p");
   args.push("-af", "apad=pad_dur=0.9,aresample=44100");
   args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-r", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k");
-  if (seconds !== null) args.push("-t", String(seconds));
-  else args.push("-shortest");
+  args.push("-t", String(seconds));
   args.push(out);
   await sh(args);
 }
@@ -131,24 +117,24 @@ async function dur(file: string): Promise<number> {
 async function main(): Promise<void> {
   await cards();
   const shots: [string, string, string][] = [
-    ["h20-pay-2026-12-18-123620.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 12:33 KST (₩ amount is a fixed display fixture)"],
-    ["h20-locked-2026-12-18-123755.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.703 s after payment"],
-    ["h20-registrar-2026-12-18-123801.png", "registrar.png", "Collect tab — registrar matches Student ID 20261234 (matched) and 20261324 (mismatch)"],
-    ["h20-receipt-2026-12-18-123812.png", "receipt.png", "Receipt — settled (Paid) in 0.705 s; payment hash, channel ID and timestamps"],
-    ["h20-refunded-2026-12-18-123822.png", "refunded.png", "Collect tab — mismatched payment cancelled; held funds released in 0.702 s (payer shortfall 0 shannon)"],
-    ["h21-evidence-2026-12-18-124146.png", "evidence.png", "Evidence tab — channel, funding tx, funding states, measured latencies, RPC log, real vs mocked"],
+    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 12:53 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
+    ["pay-locked.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.707 s after payment"],
+    ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record; Confirm registration"],
+    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.704 s after Received), Fiber invoice amount"],
+    ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row (Student ID 20261324); held funds released in 0.705 s, shortfall 0 shannon"],
+    ["evidence.png", "evidence.png", "Evidence tab — channel ID, full funding outpoint, funding states, measured latencies, RPC log, real vs mocked"],
   ];
   for (const [shot, out, caption] of shots) {
     if (!existsSync(join(SHOTS, shot))) throw new Error("missing screenshot " + shot);
     await shotFrame(join(SHOTS, shot), out, caption);
   }
-  const plan: [string, string, string][] = [
+  const plan: [string, string, string | null][] = [
     ["01-title", join(FRAMES, "title.png"), join(ROOT, "n1.mp3")],
     ["02-problem", join(FRAMES, "problem.png"), join(ROOT, "n2.mp3")],
     ["03-pay", join(FRAMES, "pay.png"), join(ROOT, "n3.mp3")],
     ["04-locked", join(FRAMES, "locked.png"), join(ROOT, "n4.mp3")],
     ["05-registrar", join(FRAMES, "registrar.png"), join(ROOT, "n5.mp3")],
-    ["06-receipt", join(FRAMES, "receipt.png"), join(ROOT, "n6.mp3")],
+    ["06-receipt", join(FRAMES, "receipt.png"), null],
     ["07-refund", join(FRAMES, "refunded.png"), join(ROOT, "n7.mp3")],
     ["08-terminal", join(FRAMES, "terminal.png"), join(ROOT, "n8.mp3")],
     ["09-evidence", join(FRAMES, "evidence.png"), join(ROOT, "n9.mp3")],
@@ -156,13 +142,13 @@ async function main(): Promise<void> {
   ];
   const lines: string[] = [];
   for (const [name, frame, audio] of plan) {
-    const seconds = (await dur(audio)) + 0.9;
+    const seconds = audio === null ? 4.5 : (await dur(audio)) + 0.9;
     await segment(name, frame, audio, seconds);
     lines.push(`file '${join(SEG, `${name}.mp4`)}'`);
     console.log(name, seconds.toFixed(1) + "s");
   }
   await writeFile(join(SEG, "list.txt"), lines.join("\n") + "\n");
-  await sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(SEG, "list.txt"), "-c", "copy", join(ROOT, "hanpun-demo-v2.mp4")]);
-  console.log("total", (await dur(join(ROOT, "hanpun-demo-v2.mp4"))).toFixed(1) + "s");
+  await sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(SEG, "list.txt"), "-c", "copy", join(ROOT, "hanpun-demo.mp4")]);
+  console.log("total", (await dur(join(ROOT, "hanpun-demo.mp4"))).toFixed(1) + "s");
 }
 await main();

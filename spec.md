@@ -154,7 +154,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | 대학 노드 CKB | 10,000 CKB (faucet claim `0x97ec4fcd…0a111b47`) | faucet · trace |
 | 채널 | `0x0f860450912290ada5f97bcae8a75ade24361bbc561fe700bd5f3c5e27ca6497` | `list_channels` |
 | funding outpoint | `0x03371939df8c51dc460bb0915c7b837764f1073359b746006941eb56ac6e634300000000` | `channel_outpoint` |
-| 개통 시간 | 66.1초 (Negotiating@6ms → CollaboratingFundingTx@3.010s → AwaitingTxSignatures@6.014s → ChannelReady@66.088s) | `evidence.channelStates` |
+| 개통 시간 | 66.1초 (Negotiating@6ms → CollaboratingFundingTx@3.01s → AwaitingTxSignatures@6.014s → ChannelReady@66.088s) | `evidence.channelStates` |
 | 잠금 | payment → `Received` **707 ms** | `get_invoice` |
 | 정산 | `settle_invoice` → `Paid` **704 ms** | `get_invoice` |
 | 환불 | `cancel_invoice` → `Cancelled` **3 ms**, 미결 TLC 해소 **705 ms**, 잔액 차액 0 shannon | `list_channels` |
@@ -173,4 +173,4 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 - [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 13개 검사 PASS)
 - [x] 실제/목업 표가 README와 Evidence 화면에 있다.
 - [x] 제출문 8종이 `SUBMISSION.md`에 있다.
-- [x] 2분 44초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.
+- [x] 2분 53초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.

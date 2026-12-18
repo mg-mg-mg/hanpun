@@ -106,7 +106,7 @@ Private keys stay in `.fnn/nodeA|nodeB/ckb/key` (git-ignored) and are encrypted 
 | Registrar node pubkey | `03fcbffa38b6bd8527c587c93a9a3e715ed2e82542a35423b1b66e44c5155de6cd` |
 | Channel | `0x0f860450912290ada5f97bcae8a75ade24361bbc561fe700bd5f3c5e27ca6497` |
 | Funding outpoint | `0x03371939df8c51dc460bb0915c7b837764f1073359b746006941eb56ac6e634300000000` |
-| Channel ready | 66.1 s after `open_channel` (opened 12:52:32 KST, ready 12:53:38 KST; 66,088 ms in trace); recorded states: NegotiatingFunding @ 6 ms → CollaboratingFundingTx @ 3.010 s → AwaitingTxSignatures @ 6.014 s → ChannelReady @ 66.088 s (3 s poll, so AwaitingChannelReady between the last two can be skipped in the trace) |
+| Channel ready | 66.1 s after `open_channel` (opened 12:52:32 KST, ready 12:53:38 KST; 66,088 ms in trace); recorded states: NegotiatingFunding @ 6 ms → CollaboratingFundingTx @ 3.01 s → AwaitingTxSignatures @ 6.014 s → ChannelReady @ 66.088 s (3 s poll, so AwaitingChannelReady between the last two can be skipped in the trace) |
 | Lock latency | 707 ms from just before `send_payment` to the first poll showing `Received` (the cancelled payment took 706 ms) |
 | Settle latency | 704 ms from `settle_invoice` to the first poll showing `Paid` |
 | Cancel latency | 3 ms from `cancel_invoice` to the first poll showing `Cancelled`; held TLC back to its pre-payment baseline 705 ms after the cancel call; payer balance shortfall 0 shannon |

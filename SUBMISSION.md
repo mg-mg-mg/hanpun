@@ -47,7 +47,7 @@ Status: testnet product with a real Fiber channel, real held payment, real settl
 
 ## 5. Video demonstration
 
-- Video (2:44, narrated, 1080p): **https://mg-mg-mg.github.io/hanpun/docs/video/hanpun-demo.mp4** — frames are the current hosted page (same run as `trace.json`), source-quote cards, and a terminal frame showing the recorded `bun run scenario` output (nodes, funding states, RPC lines, settle/cancel).
+- Video (2:53, narrated, 1080p): **https://mg-mg-mg.github.io/hanpun/docs/video/hanpun-demo.mp4** — frames are the current hosted page (same run as `trace.json`), source-quote cards, and a terminal frame showing the recorded `bun run scenario` output (`docs/video/run.log`: nodes, funding states, settle/cancel). It is rebuildable from the shipped screenshots, `run.log` and narration files with `bun docs/video/assemble.ts`.
 - Script: `DEMO_SCRIPT.md` — the shipped video matches the narration and timing table there.
 
 ## 6. Technical breakdown — how the project uses Fiber
@@ -59,7 +59,7 @@ Status: testnet product with a real Fiber channel, real held payment, real settl
 | Step | RPC | Notes |
 |---|---|---|
 | Peer connect | `connect_peer` | `/ip4/127.0.0.1/tcp/8238/p2p/Qm…` (local demo; production would use a public address/WSS) |
-| Channel open | `open_channel` | `funding_amount` 500 CKB, `public:false`; channel `0x0f860450912290ada5f97bcae8a75ade24361bbc561fe700bd5f3c5e27ca6497`, funding outpoint `0x03371939df8c51dc460bb0915c7b837764f1073359b746006941eb56ac6e634300000000`; states: NegotiatingFunding @ 6 ms → CollaboratingFundingTx @ 3.010 s → AwaitingTxSignatures @ 6.014 s → ChannelReady @ **66.1 s** (3 s poll; AwaitingChannelReady may not be sampled) |
+| Channel open | `open_channel` | `funding_amount` 500 CKB, `public:false`; channel `0x0f860450912290ada5f97bcae8a75ade24361bbc561fe700bd5f3c5e27ca6497`, funding outpoint `0x03371939df8c51dc460bb0915c7b837764f1073359b746006941eb56ac6e634300000000`; states: NegotiatingFunding @ 6 ms → CollaboratingFundingTx @ 3.01 s → AwaitingTxSignatures @ 6.014 s → ChannelReady @ **66.1 s** (3 s poll; AwaitingChannelReady may not be sampled) |
 | Invoice | `new_invoice` | hold invoice: `payment_hash` only, no preimage stored on the node, `currency: Fibt`, `expiry` 3,600 s — the same 3,600 s confirmation deadline the page shows |
 | Pay | `send_payment` | invoice → `Created`; payee invoice becomes **`Received`** in **707 ms**, funds locked in the TLC; payer channel `offered_tlc_balance` verified = 1 CKB (payment attributed to the recorded channel) |
 | Confirm | `settle_invoice` | registrar supplies the preimage → `Paid` in **704 ms** |

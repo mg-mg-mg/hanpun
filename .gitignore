@@ -2,3 +2,5 @@
 node_modules/
 web/dist/
 .browser/
+docs/video/frames2/
+docs/video/seg2/
