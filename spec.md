@@ -136,12 +136,13 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | 확정 | `settle_invoice` | `{payment_hash, payment_preimage}` | Paid |
 | 환불 | `cancel_invoice` | `{payment_hash}` | Cancelled |
 
-- 왜 Fiber인가: (a) **hold invoice**가 "돈은 도착했지만 학교가 확인해야 확정"이라는 수납 절차를 프로토콜 수준에서 제공한다 (b) 결제 수수료가 사전에 확정되어 **부족액 위험 0** (c) 정산·취소가 초 단위라 기존 3~7일 입금 확인과 수동 환불 절차를 대체한다 (d) 학교·학부모가 각자 노드를 두고 공용 LSP 없이 직접 채널을 연다.
+- 왜 Fiber인가: (a) **hold invoice**가 "돈은 도착했지만 학교가 확인해야 확정"이라는 수납 절차를 프로토콜 수준에서 제공한다 (b) 결제 수수료가 사전에 확정되어 **네트워크 자산 기준 부족액 위험 0**(KRW 환전·온램프는 목업이므로 원화 정산을 뜻하지 않음) (c) 정산·취소를 `settle_invoice`/`cancel_invoice`로 초 단위에 처리해 기존 3~7일 입금 확인 절차를 대체하고, 불일치 시 취소로 보유 자금이 초 단위에 반환된다(기존 금융권 환불 소요 시간은 측정하지 않음) (d) 학교·학부모가 각자 노드를 두고 공용 LSP 없이 직접 채널을 연다.
+- "to the won" 태그라인은 제품 목표다. 기록된 테스트넷 실행이 증명하는 것은 네트워크 자산(1 CKB = 100,000,000 shannons)의 정확액과 환불 차액 0 shannon이며, 화면의 KRW 금액은 고정 픽스처다.
 
 ## 7. 설계 게이트 4종
 
 1. **평가 환경**: 심사위원은 ①호스팅 페이지(브라우저) ②영상 ③`bun run scenario`(리눅스/맥, fnn 바이너리 자동 다운로드, 테스트넷)로 확인. 계정·유료 API 불필요. faucet 주소는 저장소에 공개하지 않는다.
-2. **데모 영상(2:56, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.732초) → 1:12 Collect 학번 대조 → 1:31 영수증(확정 0.704초) → 1:35 두 번째 결제 도착·불일치 → 1:52 환불 결과(0.703초) → 1:56 터미널 실행 로그(`docs/video/run.log`) → 2:18 Evidence 탭 → 2:43 엔드 카드.
+2. **데모 영상(2:56, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.732초) → 1:12 Collect 학번 대조 → 1:29 영수증(확정 0.704초) → 1:33 두 번째 결제 도착·불일치와 환불 타임라인 → 1:48 환불 결과(0.703초) → 1:52 터미널 실행 로그(`docs/video/run.log`) → 2:13 Evidence 탭 상단 → 2:38 Evidence RPC 호출(스크롤) → 2:42 엔드 카드.
 3. **작업 손 소요**: CKBoost 지갑 연결·등록·제출 25분, 영상 검수 10분 → 35분(90분 예산 내).
 4. **규정 체크리스트**: 신규 프로젝트(신규 작성) · 호스팅 UI + 영상 · 코드 비공개 가능하나 심사위원 제공(소스 zip) · 실제/목업 표기(5절 Evidence 화면·README 표) · AI 비용 청구는 실제 지출 증빙이 있을 때만 · 최종 제출은 CKBoost 경유(대표 직접).
 
@@ -149,7 +150,8 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 
 | 항목 | 값 | 증거 |
 |---|---|---|
-| 노드 | fnn v0.11.0-rc2 (b6f722f), testnet, 새 지갑 2개 | `trace.json` |
+| 노드 | fnn v0.11.0-rc2 (b6f722f) (`fnn --version`, external — not in trace); testnet, 지갑 2개 | `trace.json` (노드 pubkey·startBalancesCkb) |
+| 피어 ID | `QmS1SG6fpi52NScRXVRHCE8qWBJZo82DHNqCRYKjRmzWk8` | `evidence.peerId` |
 | 학부모 노드 CKB | 9,499 CKB at run start (10,000 CKB faucet claim `0x27a9f14d…79810652`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
 | 대학 노드 CKB | 9,899 CKB at run start (10,000 CKB faucet claim `0x186f06d8…f3afab5d`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
 | 채널 | `0xbf51ed698ea117ee979a303e6fc19acf072b22d97e5bc031a740356d7e0cec7f` | `list_channels` |
