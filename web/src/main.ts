@@ -9,6 +9,9 @@ const app = root;
 const firstPayment = trace.payments[0];
 if (firstPayment === undefined) throw new Error("trace has no payments");
 const invoice: Payment = firstPayment;
+const settleOutcomeMs = trace.evidence.scenarios[0]?.outcomeMs ?? 0;
+const invoiceShannons = BigInt(trace.evidence.invoiceAmountShannons);
+const invoiceCkb = Number(invoiceShannons) / 1e8;
 const tabs = ["Pay", "Collect", "Evidence"] as const;
 let tab: typeof tabs[number] = "Pay";
 let phase: Phase | "pending" = "pending";
@@ -85,7 +88,7 @@ function pay() {
     ${row("Payment hash", `<code class="hash">${escapeText(invoice.paymentHash)}</code>`)}
     ${row("Channel ID", `<code>${escapeText(trace.channelId)}</code>`)}
     ${row("Received", time(arrived))}
-    ${row("Settled", time(arrived + elapsed("paid") - elapsed("locked")))}` : "";
+    ${row("Settled", `≈ ${time(arrived + elapsed("paid") - elapsed("locked"))} (${seconds(settleOutcomeMs)} after Received)`)}` : "";
   return `<section class="invoice">
     <div class="campus"><h2>${escapeText(trace.university).replace(" (", " <small>(")}</small></h2>
       <svg viewBox="0 0 220 94" aria-hidden="true">
@@ -102,21 +105,27 @@ function pay() {
       <div class="amount"><span>Tuition ${paid ? "paid" : "due"}</span><strong>${money(invoice)}</strong></div>
       <dl>${row("Student ID (학번)", escapeText(invoice.studentId))}
       ${row("Term (학기)", escapeText(trace.term))}
+      ${row("Fiber invoice amount", `${invoiceCkb} CKB · ${invoiceShannons.toString()} shannons`)}
       ${paid ? receipt : row("Due date (납기)", due())}</dl>
       ${paid ? `<p class="success">${icon("shield")}Registration confirmed · exact amount received</p>` :
+        expiredNow() ? `<button class="primary" disabled data-focus-key="pay">Expired — window closed</button>
+        <p class="hint">The 3,600 s confirmation window has passed. A Fiber hold invoice cannot be settled after expiry, so the held funds are released to the parent.</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
-        `<button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" || expiredNow() ? "disabled" : ""}>${
-          expiredNow() ? "Expired" : phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : "Locked · Received"
+        `<button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" ? "disabled" : ""}>${
+          phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : "Locked · Received"
         } ${icon("arrow")}</button>`}
     </div></section>${paid ? "" : comparison()}`;
 }
 function collect() {
-  const matches = trace.payments.filter(p => p.studentIdMatch).length;
   const isExpired = expiredNow();
+  // 기록된 실행 순서(첫 결제 확정 → 두 번째 결제 도착)와 화면을 맞춘다: 두 번째 행은 첫 결제 확정 뒤에 나타난다.
+  const visible = trace.payments.filter((p, index) => index === 0 || phase === "paid" || refunds.has(p));
+  const matches = visible.filter(p => p.studentIdMatch).length;
   const body = phase === "pending"
     ? `<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>`
-    : trace.payments.map((p, index) => {
+    : visible.map((p) => {
+      const index = trace.payments.indexOf(p);
       const match = p.studentIdMatch;
       const base: StatusState = match ? phase : refunds.has(p) ? "cancelled" : "waiting";
       const state: StatusState = base === "waiting" && isExpired ? "expired" : base;
@@ -125,12 +134,12 @@ function collect() {
         <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched" : "ID mismatch"}</p>
         ${state === "cancelled" ? "<p>Full amount returned to the parent in seconds</p>" :
           state === "paid" ? '<button data-tab="Pay" data-focus-key="goto-receipt">View receipt</button>' :
-          state === "expired" ? "<p>Deadline passed — confirmation is closed. The hold invoice expires and the held funds are released to the parent.</p>" :
+          state === "expired" ? "<p>Deadline passed — the hold invoice expired, so confirmation is closed and the held funds are released to the parent.</p>" :
           `<button data-action="${index}" data-focus-key="action-${index}" class="${match ? "primary" : ""}" ${base !== "waiting" ? "disabled" : ""}>${match ? "Confirm registration" : "Refund"}</button>`}
         </article>`;
     }).join("");
   return `<section class="body">
-    <h2>${phase === "pending" ? "Waiting for a payment" : `${trace.payments.length} payments arrived · ${matches} matched · ${trace.payments.length - matches} mismatch`}</h2>
+    <h2>${phase === "pending" ? "Waiting for a payment" : `${visible.length} payment${visible.length === 1 ? "" : "s"} arrived · ${matches} matched · ${visible.length - matches} mismatch`}</h2>
     <dl>${row("Due date", due())}</dl>
     ${body}</section>`;
 }
@@ -148,9 +157,11 @@ function evidence() {
     ${trace.sample ? "<p>Sample trace · Placeholder IDs and timings for this replay.</p>" : `<p>Recorded ${time(Date.parse(trace.nowIso))} from a live testnet run.</p>`}
     <dl>${row("Parent (학부모) pubkey", escapeText(trace.parentPubkey))}
     ${row("Registrar pubkey", escapeText(trace.registrarPubkey))}
-    ${row("Channel ID", `<code>${escapeText(trace.channelId)}</code>`)}
-    ${row("Channel funding tx", `<a href="https://pudge.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noreferrer">${short(txHash)}</a>`)}
+    ${row("Channel ID", `<code class="hash">${escapeText(trace.channelId)}</code>`)}
+    ${row("Funding outpoint", `<code class="hash">${escapeText(trace.fundingOutpoint)}</code>`)}
+    ${row("Channel funding tx", `<a href="https://pudge.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noreferrer">${txHash} (explorer)</a>`)}
     ${row("Channel ready after", `${seconds(trace.fundingConfirmMs)}${trace.fundingReadyAt ? ` (ready at ${time(Date.parse(trace.fundingReadyAt))})` : ""}`)}
+    ${trace.evidence.startBalancesCkb ? row("Wallets at start", `parent ${trace.evidence.startBalancesCkb.parent} CKB · registrar ${trace.evidence.startBalancesCkb.registrar} CKB`) : ""}
     ${states === "" ? "" : row("Funding states", states)}
     ${row("Payment → held", seconds(settleRun?.lockMs ?? 0))}
     ${row("Registrar confirm → settled", seconds(settleRun?.outcomeMs ?? 0))}
@@ -196,6 +207,7 @@ function render() {
   const activeKey = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined;
   const title = tab === "Pay" ? phase === "paid" ? "Receipt (영수증)" : "Tuition invoice (등록금 고지서)" :
     tab === "Collect" ? "Registrar (수납 담당자)" : "Fiber evidence (결제 기록)";
+  const headingStatus = expiredNow() && (phase === "pending" || phase === "waiting") ? "expired" : phase;
   app.innerHTML = `<header><div class="wrap">
     <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/>
     <path stroke="white" stroke-width="5" d="M12 10v20m16-20v20M12 23l16-6"/></svg>
@@ -203,7 +215,7 @@ function render() {
     <span class="badge">Testnet demo · simulated KRW</span></div>
     <nav>${tabs.map(name => `<button data-tab="${name}" data-focus-key="tab-${name}" aria-pressed="${tab === name}">${icon(name)}${name}</button>`).join("")}</nav>
     </div></header>
-    <main class="wrap"><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(expiredNow() && phase === "pending" ? "expired" : phase) : ""}</div>
+    <main class="wrap"><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
     ${tab === "Pay" ? pay() : tab === "Collect" ? collect() : evidence()}</div>
     <aside>${aside()}</aside></main>
     <footer class="wrap"><p>Hanpun · testnet demo · <a href="https://github.com/mg-mg-mg/hanpun">source on GitHub</a> · <a href="https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371">hackathon brief</a> · see the Evidence tab for what is real and what is mocked.</p></footer>`;

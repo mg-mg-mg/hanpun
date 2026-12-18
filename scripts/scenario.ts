@@ -405,6 +405,11 @@ async function main(): Promise<void> {
     const readyChannels = (await channelSnapshot(a, infoB.pubkey)).filter(
       (item) => item.state.state_name === "ChannelReady",
     );
+    if (fresh && readyChannels.length > 0) {
+      throw new Error(
+        `--fresh-channel needs a node with no ready channels (found ${readyChannels.length}: ${readyChannels.map((item) => item.channel_id.slice(0, 10) + "…").join(", ")}). Run without it to reuse the existing channel, or start from a clean .fnn state.`,
+      );
+    }
     const reuse = !fresh && readyChannels.length > 0;
     if (reuse && readyChannels.length > 1) {
       throw new Error(
@@ -486,9 +491,12 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     let payerLocalBeforeCancel = 0n;
     let offeredBeforeCancel = 0n;
+    let cancelStartedAt = 0;
+    let firstInvoiceIssuedAt = 0;
     for (const plan of plans) {
       const preimage = toHex(random32());
       const hash = sha256Hex(Buffer.from(preimage.slice(2), "hex"));
+      if (firstInvoiceIssuedAt === 0) firstInvoiceIssuedAt = Date.now();
       const invoice = await b.call<InvoiceView>("new_invoice", [
         {
           amount: hex(INVOICE_CKB * SHANNON),
@@ -502,29 +510,43 @@ async function main(): Promise<void> {
       ]);
       const invoiceAddress = invoice.invoice_address ?? "";
       if (invoiceAddress === "") throw new Error("new_invoice returned no invoice_address");
+      // 결제 전 offered TLC 기준값(채널별)을 남긴다. 결제가 이 채널에 실제로 걸렸는지 델타로 확인한다.
+      const baselines = new Map(
+        (await channelSnapshot(a, infoB.pubkey)).map((item) => [item.channel_id, BigInt(item.offered_tlc_balance)]),
+      );
       if (plan.outcome === "cancel") {
         const before = await payerChannel(a, channelId);
         payerLocalBeforeCancel = BigInt(before.local_balance);
         offeredBeforeCancel = BigInt(before.offered_tlc_balance);
       }
+      const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
-      const lockMs = await waitInvoiceStatus(b, hash, "Received", 30_000);
+      await waitInvoiceStatus(b, hash, "Received", 30_000);
+      const lockMs = Date.now() - sendStarted; // send_payment 호출 직전 → Received 관측까지
       const arrivedIso = now();
-      // 이 결제가 정말 기록 대상 채널에 걸렸는지 확인한다. 다른 채널로 라우팅되면 조용히 넘기지 않는다.
-      const held = await payerChannel(a, channelId);
-      if (BigInt(held.offered_tlc_balance) < INVOICE_CKB * SHANNON) {
-        const carrying = (await channelSnapshot(a, infoB.pubkey)).filter(
-          (item) => BigInt(item.offered_tlc_balance) >= INVOICE_CKB * SHANNON,
-        );
+      const afterSend = await channelSnapshot(a, infoB.pubkey);
+      const carrying = afterSend.filter(
+        (item) =>
+          BigInt(item.offered_tlc_balance) - (baselines.get(item.channel_id) ?? 0n) >= INVOICE_CKB * SHANNON,
+      );
+      if (!carrying.some((item) => item.channel_id === channelId)) {
         throw new Error(
-          `payment for ${plan.studentId} was not routed over channel ${channelId.slice(0, 10)}… (held TLC found on: ${carrying.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
+          `payment for ${plan.studentId} was not routed over channel ${channelId.slice(0, 10)}… (held TLC increase found on: ${carrying.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
         );
       }
       const outcomeStarted = Date.now();
       if (plan.outcome === "settle") {
         await b.call("settle_invoice", [{ payment_hash: hash, payment_preimage: preimage }]);
         await waitInvoiceStatus(b, hash, "Paid", 20_000);
+        const settleClearStart = Date.now();
+        for (;;) {
+          const current = await payerChannel(a, channelId);
+          if (BigInt(current.offered_tlc_balance) <= (baselines.get(channelId) ?? 0n)) break;
+          if (Date.now() - settleClearStart > 10_000) throw new Error("held TLC did not clear after settle_invoice");
+          await sleep(700);
+        }
       } else {
+        cancelStartedAt = Date.now();
         await b.call("cancel_invoice", [{ payment_hash: hash }]);
         await waitInvoiceStatus(b, hash, "Cancelled", 20_000);
       }
@@ -543,16 +565,17 @@ async function main(): Promise<void> {
     }
 
     // 취소가 기록 대상 채널에 반영되어 미결 TLC가 사라지는지 확인한다(전액 반환 증거).
+    // 측정 구간: cancel_invoice 호출 직전 → offered TLC가 결제 전 기준값으로 돌아온 관측까지.
     // 0 ms도 즉시 해소된 유효한 값이므로 null만 실패로 본다.
     let tlcClearedMs: number | null = null;
-    const tlcStart = Date.now();
+    const tlcStart = cancelStartedAt > 0 ? cancelStartedAt : Date.now();
     for (;;) {
       const current = await payerChannel(a, channelId);
       if (BigInt(current.offered_tlc_balance) <= offeredBeforeCancel) {
         tlcClearedMs = Date.now() - tlcStart;
         break;
       }
-      if (Date.now() - tlcStart > 20_000) break;
+      if (Date.now() - tlcStart > 25_000) break;
       await sleep(700);
     }
     if (tlcClearedMs === null) throw new Error("held TLC did not clear after cancel_invoice — refund path unverified");
@@ -569,7 +592,7 @@ async function main(): Promise<void> {
     const elapsed = (iso: string) => Date.parse(iso) - t0;
     const match = scenarios[0];
     const mismatch = scenarios[1];
-    const deadlineMs = Date.now() + CONFIRM_WINDOW_SEC * 1000;
+    const deadlineMs = (firstInvoiceIssuedAt > 0 ? firstInvoiceIssuedAt : Date.now()) + CONFIRM_WINDOW_SEC * 1000;
     const trace = {
       sample: false,
       nowIso: new Date().toISOString(),
@@ -620,6 +643,8 @@ async function main(): Promise<void> {
         invoiceAmountShannons: hex(INVOICE_CKB * SHANNON),
         fundingCkb: Number(FUNDING_CKB),
         invoiceExpirySec: CONFIRM_WINDOW_SEC,
+        invoiceIssuedAt: new Date(firstInvoiceIssuedAt).toISOString(),
+        startBalancesCkb: { parent: Number(balance / SHANNON), registrar: Number(registrarBalance / SHANNON) },
         scenarios,
       },
     };
@@ -629,7 +654,7 @@ async function main(): Promise<void> {
       join(ROOT, "web/src/trace.ts"),
       `// 자동 생성: scripts/scenario.ts (실제 테스트넷 실행 결과)\nimport type { Trace } from "./types";\n\nexport const TRACE = ${json} as const satisfies Trace;\n`,
     );
-    console.log("trace written", join(ROOT, "trace.json"));
+    console.log("trace written", "trace.json");
     console.log("lock", match?.lockMs, "ms · settle", match?.outcomeMs, "ms · cancel→TLC cleared", tlcClearedMs, "ms");
   } finally {
     await stopAll();

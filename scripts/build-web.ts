@@ -1,4 +1,4 @@
-// 한푼 웹 빌드: TS/TSX 소스를 단일 HTML로 인라인한다(미니앱·정적 호스팅·미리보기 공용).
+// 한푼 웹 빌드: TS/TSX 소스를 단일 HTML로 인라인한다(정적 호스팅·미리보기 공용).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

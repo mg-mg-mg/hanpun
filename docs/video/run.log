@@ -1,0 +1,12 @@
+parent node 03702c7977cbef560181f5e9fc7b88d07b98e55fc9f613f9f4c21392e6060e8acd
+registrar node 03fcbffa38b6bd8527c587c93a9a3e715ed2e82542a35423b1b66e44c5155de6cd
+parent wallet 10000 CKB · registrar wallet 10000 CKB
+2026-12-18T03:52:32.533Z channel NegotiatingFunding
+2026-12-18T03:52:35.537Z channel CollaboratingFundingTx
+2026-12-18T03:52:38.541Z channel AwaitingTxSignatures
+2026-12-18T03:53:38.615Z channel ChannelReady
+channel ready in 66090 ms
+20261234 settle lock 707 ms outcome 704 ms
+20261324 cancel lock 706 ms outcome 3 ms
+trace written trace.json
+lock 707 ms · settle 704 ms · cancel→TLC cleared 705 ms

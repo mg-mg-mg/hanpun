@@ -33,6 +33,8 @@ export interface Evidence {
   invoiceAmountShannons: string;
   fundingCkb: number;
   invoiceExpirySec?: number;
+  invoiceIssuedAt?: string;
+  startBalancesCkb?: { parent: number; registrar: number };
   scenarios: ScenarioRun[];
 }
 

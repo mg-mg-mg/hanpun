@@ -53,9 +53,10 @@ check("Pay flow reaches Received (held)", (app?.querySelector(".chip")?.textCont
 check("Review as registrar appears after payment", find("Review as registrar") !== undefined);
 
 await click("Review as registrar");
-check("Collect shows two payments and both actions", find("Confirm registration") !== undefined && find("Refund") !== undefined);
+check("Collect shows the matched payment first (1 arrived)", find("Confirm registration") !== undefined && find("Refund") === undefined && text().includes("1 payment arrived"));
 await click("Confirm registration");
 check("Confirm sets Paid chip", text().includes("Paid"));
+check("Second (mismatch) payment appears after confirmation", find("Refund") !== undefined && text().includes("2 payments arrived"));
 await click("View receipt");
 check("Receipt shows Registration confirmed and payment hash", text().includes("Registration confirmed") && text().includes("Payment hash"));
 

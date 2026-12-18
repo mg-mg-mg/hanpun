@@ -1,31 +1,31 @@
 {
   "sample": false,
-  "nowIso": "2026-12-18T03:33:21.081Z",
-  "deadlineIso": "2026-12-18T04:33:21.081Z",
-  "deadlineLabel": "18 Dec 2026, 13:33 KST",
+  "nowIso": "2026-12-18T03:53:41.451Z",
+  "deadlineIso": "2026-12-18T04:53:38.622Z",
+  "deadlineLabel": "18 Dec 2026, 13:53 KST",
   "university": "Seorae University (서라대학교)",
   "term": "2027 Spring",
-  "parentPubkey": "0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075ca4f10",
-  "registrarPubkey": "03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc0193ecfbb",
-  "channelId": "0x76020760c2168550949bc61affccb67d961c85ece71696fa29a34c94ff0ed1ab",
-  "fundingOutpoint": "0xcaee37f8a7f0dd43c8dd3a19633b0b7fabdd075f6208d9b66869d39e965b82a100000000",
-  "fundingConfirmMs": 75125,
-  "fundingOpenedAt": "2026-12-18T03:32:03.065Z",
-  "fundingReadyAt": "2026-12-18T03:33:18.196Z",
+  "parentPubkey": "03702c7977cbef560181f5e9fc7b88d07b98e55fc9f613f9f4c21392e6060e8acd",
+  "registrarPubkey": "03fcbffa38b6bd8527c587c93a9a3e715ed2e82542a35423b1b66e44c5155de6cd",
+  "channelId": "0x0f860450912290ada5f97bcae8a75ade24361bbc561fe700bd5f3c5e27ca6497",
+  "fundingOutpoint": "0x03371939df8c51dc460bb0915c7b837764f1073359b746006941eb56ac6e634300000000",
+  "fundingConfirmMs": 66088,
+  "fundingOpenedAt": "2026-12-18T03:52:32.527Z",
+  "fundingReadyAt": "2026-12-18T03:53:38.617Z",
   "payments": [
     {
       "studentId": "20261234",
       "studentIdMatch": true,
       "amountKrw": 4860000,
-      "paymentHash": "0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b17a974f61cf65b9f6d8a889d",
-      "arrivedIso": "2026-12-18T03:33:18.957Z"
+      "paymentHash": "0x85d09e53bbc9db6de985588212a5b877d7bb70c29507bfdd33a896130d93102d",
+      "arrivedIso": "2026-12-18T03:53:39.332Z"
     },
     {
       "studentId": "20261324",
       "studentIdMatch": false,
       "amountKrw": 4860000,
-      "paymentHash": "0x9194da10d696d32b8bf8036a306fab1aaf2b4914c96a894a0d35e8ddd8eae7bf",
-      "arrivedIso": "2026-12-18T03:33:20.375Z"
+      "paymentHash": "0x2c585fa778b1708874d8840694ff5881fb6bcd0721d8375ceb744caa86b80e87",
+      "arrivedIso": "2026-12-18T03:53:40.746Z"
     }
   ],
   "steps": [
@@ -35,19 +35,19 @@
     },
     {
       "phase": "locked",
-      "atMs": 755
+      "atMs": 714
     },
     {
       "phase": "waiting",
-      "atMs": 1460
+      "atMs": 1418
     },
     {
       "phase": "paid",
-      "atMs": 1460
+      "atMs": 1418
     },
     {
       "phase": "cancelled",
-      "atMs": 2877
+      "atMs": 2836
     }
   ],
   "rpc": [
@@ -55,43 +55,43 @@
       "node": "parent",
       "method": "node_info",
       "params": "",
-      "result": "pubkey 0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075",
-      "ms": 6
+      "result": "pubkey 03702c7977cbef560181f5e9fc7b88d07b98e55fc9f613f9f4c21392e606",
+      "ms": 8
     },
     {
       "node": "registrar",
       "method": "node_info",
       "params": "",
-      "result": "pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc019",
+      "result": "pubkey 03fcbffa38b6bd8527c587c93a9a3e715ed2e82542a35423b1b66e44c515",
       "ms": 1
     },
     {
       "node": "parent",
       "method": "node_info",
       "params": "",
-      "result": "pubkey 0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075",
+      "result": "pubkey 03702c7977cbef560181f5e9fc7b88d07b98e55fc9f613f9f4c21392e606",
       "ms": 0
     },
     {
       "node": "registrar",
       "method": "node_info",
       "params": "",
-      "result": "pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc019",
+      "result": "pubkey 03fcbffa38b6bd8527c587c93a9a3e715ed2e82542a35423b1b66e44c515",
       "ms": 0
     },
     {
       "node": "parent",
       "method": "connect_peer",
-      "params": "address /ip4/127.0.0.1/tcp/8238/p2p/QmfCZ6tHn78kMo, save true",
+      "params": "address /ip4/127.0.0.1/tcp/8238/p2p/QmY1tgEYG1MVR3, save true",
       "result": "null",
-      "ms": 0
+      "ms": 1
     },
     {
       "node": "parent",
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 3
+      "ms": 1
     },
     {
       "node": "parent",
@@ -103,8 +103,8 @@
     {
       "node": "parent",
       "method": "open_channel",
-      "params": "pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a, funding_amount 0xba43b7400, public false",
-      "result": "temporary_channel_id 0x71bb4b78594e633e9439373c3e9ae95e87c2f6b9cb5398f0b94186ad61",
+      "params": "pubkey 03fcbffa38b6bd8527c587c93a9a3e715ed2e82542, funding_amount 0xba43b7400, public false",
+      "result": "temporary_channel_id 0x6db189bf5db3a74497fae25dd8b10715888aa88cb6b3823ad5c025c174",
       "ms": 4
     },
     {
@@ -119,7 +119,28 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 2
+      "ms": 1
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 1
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 1
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 1
     },
     {
       "node": "parent",
@@ -140,34 +161,6 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 1
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
-      "ms": 1
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
-      "ms": 1
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
-      "ms": 1
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
       "ms": 2
     },
     {
@@ -175,14 +168,7 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 1
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
-      "ms": 3
+      "ms": 2
     },
     {
       "node": "parent",
@@ -217,21 +203,14 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 11
+      "ms": 1
     },
     {
       "node": "parent",
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 2
-    },
-    {
-      "node": "parent",
-      "method": "list_channels",
-      "params": "",
-      "result": "ok",
-      "ms": 5
+      "ms": 1
     },
     {
       "node": "parent",
@@ -252,7 +231,7 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 7
+      "ms": 1
     },
     {
       "node": "parent",
@@ -266,7 +245,7 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 2
+      "ms": 1
     },
     {
       "node": "parent",
@@ -280,41 +259,48 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 2
+      "ms": 1
     },
     {
       "node": "parent",
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 2
+      "ms": 1
     },
     {
       "node": "registrar",
       "method": "new_invoice",
-      "params": "amount 0x5f5e100, currency Fibt, description Tuition 20261234, payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b, hash_algorithm sha256, expiry 0xe10, fin",
-      "result": "invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",
-      "ms": 28
+      "params": "amount 0x5f5e100, currency Fibt, description Tuition 20261234, payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2, hash_algorithm sha256, expiry 0xe10, fin",
+      "result": "invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgq",
+      "ms": 2
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 0
     },
     {
       "node": "parent",
       "method": "send_payment",
-      "params": "invoice fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxq",
+      "params": "invoice fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5py",
       "result": "status Created",
-      "ms": 14
+      "ms": 5
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",
-      "result": "status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",
-      "ms": 1
+      "params": "payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2",
+      "result": "status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgq",
+      "ms": 0
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",
-      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",
+      "params": "payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2",
+      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgq",
       "ms": 1
     },
     {
@@ -322,34 +308,27 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 1
+      "ms": 0
     },
     {
       "node": "registrar",
       "method": "settle_invoice",
-      "params": "payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b, payment_preimage 0x…(held off-node)",
+      "params": "payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2, payment_preimage 0x…(held off-node)",
       "result": "ok",
-      "ms": 2
+      "ms": 1
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",
-      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",
+      "params": "payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2",
+      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgq",
       "ms": 0
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",
-      "result": "status Paid, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",
-      "ms": 1
-    },
-    {
-      "node": "registrar",
-      "method": "new_invoice",
-      "params": "amount 0x5f5e100, currency Fibt, description Tuition 20261324, payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914, hash_algorithm sha256, expiry 0xe10, fin",
-      "result": "invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",
+      "params": "payment_hash 0x85d09e53bbc9db6de985588212a5b877d7bb70c2",
+      "result": "status Paid, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgq",
       "ms": 1
     },
     {
@@ -357,27 +336,48 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 1
+      "ms": 0
+    },
+    {
+      "node": "registrar",
+      "method": "new_invoice",
+      "params": "amount 0x5f5e100, currency Fibt, description Tuition 20261324, payment_hash 0x2c585fa778b1708874d8840694ff5881fb6bcd07, hash_algorithm sha256, expiry 0xe10, fin",
+      "result": "invoice_address fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvv",
+      "ms": 2
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 0
+    },
+    {
+      "node": "parent",
+      "method": "list_channels",
+      "params": "",
+      "result": "ok",
+      "ms": 0
     },
     {
       "node": "parent",
       "method": "send_payment",
-      "params": "invoice fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdt",
+      "params": "invoice fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj3",
       "result": "status Created",
       "ms": 4
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",
-      "result": "status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",
+      "params": "payment_hash 0x2c585fa778b1708874d8840694ff5881fb6bcd07",
+      "result": "status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvv",
       "ms": 0
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",
-      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",
+      "params": "payment_hash 0x2c585fa778b1708874d8840694ff5881fb6bcd07",
+      "result": "status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvv",
       "ms": 1
     },
     {
@@ -390,15 +390,15 @@
     {
       "node": "registrar",
       "method": "cancel_invoice",
-      "params": "payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",
-      "result": "status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",
-      "ms": 1
+      "params": "payment_hash 0x2c585fa778b1708874d8840694ff5881fb6bcd07",
+      "result": "status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvv",
+      "ms": 2
     },
     {
       "node": "registrar",
       "method": "get_invoice",
-      "params": "payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",
-      "result": "status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",
+      "params": "payment_hash 0x2c585fa778b1708874d8840694ff5881fb6bcd07",
+      "result": "status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvv",
       "ms": 0
     },
     {
@@ -406,7 +406,7 @@
       "method": "list_channels",
       "params": "",
       "result": "ok",
-      "ms": 1
+      "ms": 0
     },
     {
       "node": "parent",
@@ -438,44 +438,49 @@
       },
       {
         "state": "CollaboratingFundingTx",
-        "atMs": 3013
+        "atMs": 3010
       },
       {
         "state": "AwaitingTxSignatures",
-        "atMs": 6020
+        "atMs": 6014
       },
       {
         "state": "ChannelReady",
-        "atMs": 75125
+        "atMs": 66088
       }
     ],
     "finalLocalBalance": "0x94a39af00",
     "finalRemoteBalance": "0x5f5e100",
-    "offeredTlcClearedMs": 702,
+    "offeredTlcClearedMs": 705,
     "refundShortfallShannons": "0",
     "invoiceAmountShannons": "0x5f5e100",
     "fundingCkb": 500,
     "invoiceExpirySec": 3600,
+    "invoiceIssuedAt": "2026-12-18T03:53:38.622Z",
+    "startBalancesCkb": {
+      "parent": 10000,
+      "registrar": 10000
+    },
     "scenarios": [
       {
         "studentId": "20261234",
         "matched": true,
-        "hash": "0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b17a974f61cf65b9f6d8a889d",
-        "invoiceAddress": "fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2anpg5gjflgpklepw3re706a8r7qtwxva02njhep0sml5tu9rj9hmk08y36qpgjl8veztxl3e9chaxlvcxw24n0qfl44snyl3tr9cmz9lmhs0f5s78th4rpa9mgndmy5n2q7mzdzg853v9kcmvfwr3m9fjfv22gwu0d3w4qcur92qz5dxmg9ncl0mueakrresjaa5ezlyuqdf0nqaekjw4c9t6crv2w9l9pxd32t70prnx2d4kwqcfuytqfz6ynqzw0fwm09yllprn3khq830st9qhuwqyr93azj3v3ew97y2rd2ygpg88d79",
-        "arrivedIso": "2026-12-18T03:33:18.957Z",
-        "lockMs": 703,
+        "hash": "0x85d09e53bbc9db6de985588212a5b877d7bb70c29507bfdd33a896130d93102d",
+        "invoiceAddress": "fibt1000000001pc5av2wesezgfw0pnm6vkdyzs5pygnrdt72nys494jfmgqzs6zz0qfrfx2ru96elp8ug8vwdq7sa5wpultjwckv8s77ng9e7phtsftsg2v0qpryedw4hrhuvrk3ffkppmues6vn86y89zaj2q3jvv6967zfvd7lhekfqxzqgk05ly4fllr4y3c5uy6axzzy549pvzd0n3kv80967uaxyyzfju50hymfp9rnv8e5kha6wme7x0cqscq5pc8gdth44azzh4f2ctp9792j7ch3eu43yfdkevc6naty7pfrfeyj2y7rpjwvsq44ghztwev4ppw8t3zy73jv7jfwmaw4gtym7d89ccptqvdc3",
+        "arrivedIso": "2026-12-18T03:53:39.332Z",
+        "lockMs": 707,
         "outcome": "Paid",
-        "outcomeMs": 705
+        "outcomeMs": 704
       },
       {
         "studentId": "20261324",
         "matched": false,
-        "hash": "0x9194da10d696d32b8bf8036a306fab1aaf2b4914c96a894a0d35e8ddd8eae7bf",
-        "invoiceAddress": "fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5fyls7jl7sy5zlr47zg8khvatck4mpwpnpplgnj3ufhlefe8mfcrhvs3my5usdeyhhgmvgzkxee87ps5czy4wd498qlvde474t353fj7246rs0qe2dvdjs5drj529w6fshsqgf74vjt8kylhqs6tvjze88hvv2s8kupsyzfc535cggfp3dggp9qhpffx7saarz4w5fkdqffcfczudr4nltp6geujxn77hentx4390hxwxgj0guxthgtrarwa4czanjvv0vg24zu3vpcwnuvv05c7d7v0aulqrkyfdldr3y3ltf8cqk3j23n",
-        "arrivedIso": "2026-12-18T03:33:20.375Z",
-        "lockMs": 703,
+        "hash": "0x2c585fa778b1708874d8840694ff5881fb6bcd0721d8375ceb744caa86b80e87",
+        "invoiceAddress": "fibt1000000001pc5av2wesezgfw0pnm6vk7yrmtj324s4s6cxxcpq2qgkvvanuee284zhv0fy2zequtunc753k6x6uektv0vfex4lxpej8kh27nnzr4jg0u5mgvj0ft0h5nkc450quka8kma48qkqsassfypvxlx7hlakauln6ecylas03j8jsvw0w8kxvayhgflm2rnahm0ghm6rszrgym7dhakc3wc59erasgqfxlsj0va9ulzcjcsju4sewqpvsqst0k7d8hyek4w4lew3k7x4c4zwj58va7fmwtm543d07dy2cj05tsf6d2xvu7jw080vu5aakt7eqet2amwgpv7ywlx700uhu6wk38cjgq6ylmhc",
+        "arrivedIso": "2026-12-18T03:53:40.746Z",
+        "lockMs": 706,
         "outcome": "Cancelled",
-        "outcomeMs": 2
+        "outcomeMs": 3
       }
     ]
   }
