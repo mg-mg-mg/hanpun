@@ -56,7 +56,9 @@ await click("Review as registrar");
 check("Collect shows the matched payment first (1 arrived)", find("Confirm registration") !== undefined && find("Refund") === undefined && text().includes("1 payment arrived"));
 await click("Confirm registration");
 check("Confirm sets Paid chip", text().includes("Paid"));
-check("Second (mismatch) payment appears after confirmation", find("Refund") !== undefined && text().includes("2 payments arrived"));
+check("Second arrival is offered as the next recorded step", find("Record second arrival") !== undefined && text().includes("1 payment arrived"));
+await click("Record second arrival");
+check("Second (mismatch) payment appears on its recorded arrival", find("Refund") !== undefined && text().includes("2 payments arrived"));
 await click("View receipt");
 check("Receipt shows Registration confirmed and payment hash", text().includes("Registration confirmed") && text().includes("Payment hash"));
 

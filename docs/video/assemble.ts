@@ -63,7 +63,7 @@ async function cards(): Promise<void> {
       dt(join(FRAMES, "qsrc.txt"), 26, "0x596e70", "100", 1000, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, "problem.png"),
   ]);
-  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 12:52–12:53 KST (docs/video/run.log)");
+  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 13:10–13:11 KST (docs/video/run.log)");
   await writeFile(join(FRAMES, "term.txt"), await readFile(join(ROOT, "run.log"), "utf8"));
   await sh([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0d1514:s=1920x1080",
@@ -117,32 +117,34 @@ async function dur(file: string): Promise<number> {
 async function main(): Promise<void> {
   await cards();
   const shots: [string, string, string][] = [
-    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 12:53 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
-    ["pay-locked.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.707 s after payment"],
-    ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record; Confirm registration"],
-    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.704 s after Received), Fiber invoice amount"],
-    ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row (Student ID 20261324); held funds released in 0.705 s, shortfall 0 shannon"],
+    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 13:11 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
+    ["pay-locked.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.714 s after payment"],
+    ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record fixture; Confirm registration"],
+    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.703 s after the confirm call), Fiber invoice amount"],
+    ["registrar-mismatch.png", "mismatch.png", "Collect tab — the recorded second payment arrived: Student ID 20261324, ID mismatch; Refund available"],
+    ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row; held funds released in 0.703 s, shortfall 0 shannon"],
     ["evidence.png", "evidence.png", "Evidence tab — channel ID, full funding outpoint, funding states, measured latencies, RPC log, real vs mocked"],
   ];
   for (const [shot, out, caption] of shots) {
     if (!existsSync(join(SHOTS, shot))) throw new Error("missing screenshot " + shot);
     await shotFrame(join(SHOTS, shot), out, caption);
   }
-  const plan: [string, string, string | null][] = [
-    ["01-title", join(FRAMES, "title.png"), join(ROOT, "n1.mp3")],
-    ["02-problem", join(FRAMES, "problem.png"), join(ROOT, "n2.mp3")],
-    ["03-pay", join(FRAMES, "pay.png"), join(ROOT, "n3.mp3")],
-    ["04-locked", join(FRAMES, "locked.png"), join(ROOT, "n4.mp3")],
-    ["05-registrar", join(FRAMES, "registrar.png"), join(ROOT, "n5.mp3")],
-    ["06-receipt", join(FRAMES, "receipt.png"), null],
-    ["07-refund", join(FRAMES, "refunded.png"), join(ROOT, "n7.mp3")],
-    ["08-terminal", join(FRAMES, "terminal.png"), join(ROOT, "n8.mp3")],
-    ["09-evidence", join(FRAMES, "evidence.png"), join(ROOT, "n9.mp3")],
-    ["10-end", join(FRAMES, "end.png"), join(ROOT, "n10.mp3")],
+  const plan: [string, string, string | null, number | null][] = [
+    ["01-title", join(FRAMES, "title.png"), join(ROOT, "n1.mp3"), null],
+    ["02-problem", join(FRAMES, "problem.png"), join(ROOT, "n2.mp3"), null],
+    ["03-pay", join(FRAMES, "pay.png"), join(ROOT, "n3.mp3"), null],
+    ["04-locked", join(FRAMES, "locked.png"), join(ROOT, "n4.mp3"), null],
+    ["05-registrar", join(FRAMES, "registrar.png"), join(ROOT, "n5.mp3"), null],
+    ["06-receipt", join(FRAMES, "receipt.png"), null, 4.5],
+    ["07-refund", join(FRAMES, "mismatch.png"), join(ROOT, "n7.mp3"), null],
+    ["07b-refunded", join(FRAMES, "refunded.png"), null, 3.5],
+    ["08-terminal", join(FRAMES, "terminal.png"), join(ROOT, "n8.mp3"), null],
+    ["09-evidence", join(FRAMES, "evidence.png"), join(ROOT, "n9.mp3"), null],
+    ["10-end", join(FRAMES, "end.png"), join(ROOT, "n10.mp3"), null],
   ];
   const lines: string[] = [];
-  for (const [name, frame, audio] of plan) {
-    const seconds = audio === null ? 4.5 : (await dur(audio)) + 0.9;
+  for (const [name, frame, audio, fixed] of plan) {
+    const seconds = fixed ?? (audio === null ? 4.5 : (await dur(audio)) + 0.9);
     await segment(name, frame, audio, seconds);
     lines.push(`file '${join(SEG, `${name}.mp4`)}'`);
     console.log(name, seconds.toFixed(1) + "s");

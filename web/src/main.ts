@@ -16,6 +16,7 @@ const tabs = ["Pay", "Collect", "Evidence"] as const;
 let tab: typeof tabs[number] = "Pay";
 let phase: Phase | "pending" = "pending";
 const refunds = new Set<Payment>();
+let secondShown = false;
 const day = 86400000;
 const koreaDay = (ms: number) => Math.floor((ms + 9 * 3600000) / day);
 const start = performance.now();
@@ -78,7 +79,7 @@ function comparison() {
     <p>+7% buffer required</p><p>3–7 days to confirm</p><p>1 won short = not registered</p></div>
     <div><h3>${icon("bolt")}Hanpun</h3>
     <p>Exact amount</p><p>Arrives in seconds</p><p>Refund in seconds if not confirmed</p></div>
-    <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered), Ewha (3–7 day receipt confirmation), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
+    <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
   </section>`;
 }
 function pay() {
@@ -88,7 +89,7 @@ function pay() {
     ${row("Payment hash", `<code class="hash">${escapeText(invoice.paymentHash)}</code>`)}
     ${row("Channel ID", `<code>${escapeText(trace.channelId)}</code>`)}
     ${row("Received", time(arrived))}
-    ${row("Settled", `≈ ${time(arrived + elapsed("paid") - elapsed("locked"))} (${seconds(settleOutcomeMs)} after Received)`)}` : "";
+    ${row("Settled", `≈ ${time(arrived + elapsed("paid") - elapsed("locked"))} (${seconds(settleOutcomeMs)} after the confirm call)`)}` : "";
   return `<section class="invoice">
     <div class="campus"><h2>${escapeText(trace.university).replace(" (", " <small>(")}</small></h2>
       <svg viewBox="0 0 220 94" aria-hidden="true">
@@ -109,7 +110,7 @@ function pay() {
       ${paid ? receipt : row("Due date (납기)", due())}</dl>
       ${paid ? `<p class="success">${icon("shield")}Registration confirmed · exact amount received</p>` :
         expiredNow() ? `<button class="primary" disabled data-focus-key="pay">Expired — window closed</button>
-        <p class="hint">The 3,600 s confirmation window has passed. A Fiber hold invoice cannot be settled after expiry, so the held funds are released to the parent.</p>` :
+        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled and the held funds return to the parent (this expiry path is not exercised in the recorded run).</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
         `<button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" ? "disabled" : ""}>${
@@ -119,27 +120,43 @@ function pay() {
 }
 function collect() {
   const isExpired = expiredNow();
-  // 기록된 실행 순서(첫 결제 확정 → 두 번째 결제 도착)와 화면을 맞춘다: 두 번째 행은 첫 결제 확정 뒤에 나타난다.
-  const visible = trace.payments.filter((p, index) => index === 0 || phase === "paid" || refunds.has(p));
+  const inTransit = phase === "posting" || phase === "locked";
+  // 기록된 실행 순서(첫 결제 확정 → 두 번째 결제 도착)와 화면을 맞춘다.
+  const showMismatch = secondShown || refunds.size > 0;
+  const visible = inTransit || phase === "pending"
+    ? []
+    : trace.payments.filter((p, index) => index === 0 || showMismatch || refunds.has(p));
   const matches = visible.filter(p => p.studentIdMatch).length;
-  const body = phase === "pending"
-    ? `<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>`
-    : visible.map((p) => {
+  let body: string;
+  if (phase === "pending") {
+    body = `<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>`;
+  } else if (inTransit) {
+    body = `<p class="hint">Payment is in transit (posting / locking). The registrar view opens when the payment is received.</p>`;
+  } else {
+    body = visible.map((p) => {
       const index = trace.payments.indexOf(p);
       const match = p.studentIdMatch;
       const base: StatusState = match ? phase : refunds.has(p) ? "cancelled" : "waiting";
       const state: StatusState = base === "waiting" && isExpired ? "expired" : base;
       return `<article><div class="split"><strong>Student ID ${escapeText(p.studentId)}</strong>${status(state)}</div>
-        <dl>${row("Amount", money(p))}${row("Arrival", state === "posting" ? "In transit" : time(Date.parse(p.arrivedIso)))}</dl>
-        <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched" : "ID mismatch"}</p>
+        <dl>${row("Amount", money(p))}${row("Fiber amount", `${invoiceCkb} CKB`)}${row("Arrival", time(Date.parse(p.arrivedIso)))}</dl>
+        <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched (test record fixture)" : "ID mismatch (not in registrar's record fixture)"}</p>
         ${state === "cancelled" ? "<p>Full amount returned to the parent in seconds</p>" :
           state === "paid" ? '<button data-tab="Pay" data-focus-key="goto-receipt">View receipt</button>' :
-          state === "expired" ? "<p>Deadline passed — the hold invoice expired, so confirmation is closed and the held funds are released to the parent.</p>" :
+          state === "expired" ? "<p>Deadline passed — the hold invoice expired, so confirmation is closed and the held funds return to the parent (not exercised in the recorded run).</p>" :
           `<button data-action="${index}" data-focus-key="action-${index}" class="${match ? "primary" : ""}" ${base !== "waiting" ? "disabled" : ""}>${match ? "Confirm registration" : "Refund"}</button>`}
         </article>`;
     }).join("");
+    const next = trace.payments[1];
+    if (phase === "paid" && !showMismatch && next !== undefined) {
+      body += `<p class="hint">Next in the recorded run: a second payment (Student ID ${escapeText(next.studentId)}) arrives and does not match the record. <button data-arrive="1" data-focus-key="arrive">Record second arrival</button></p>`;
+    }
+  }
+  const heading = phase === "pending" ? "Waiting for a payment"
+    : inTransit ? "Payment in transit"
+    : `${visible.length} payment${visible.length === 1 ? "" : "s"} arrived · ${matches} matched · ${visible.length - matches} mismatch`;
   return `<section class="body">
-    <h2>${phase === "pending" ? "Waiting for a payment" : `${visible.length} payment${visible.length === 1 ? "" : "s"} arrived · ${matches} matched · ${visible.length - matches} mismatch`}</h2>
+    <h2>${heading}</h2>
     <dl>${row("Due date", due())}</dl>
     ${body}</section>`;
 }
@@ -241,6 +258,9 @@ app.addEventListener("click", async event => {
       phase = step.phase;
       if (tab !== "Evidence") render();
     });
+  } else if (button.dataset.arrive !== undefined && phase === "paid") {
+    secondShown = true;
+    render();
   } else if (button.dataset.action !== undefined) {
     if (expiredNow()) { render(); return; }
     const payment = trace.payments[Number(button.dataset.action)];

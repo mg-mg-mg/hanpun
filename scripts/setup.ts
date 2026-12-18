@@ -4,13 +4,42 @@ import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const VERSION = "v0.11.0-rc2";
+// 추출된 fnn 바이너리의 sha256 (x86_64-linux portable release v0.11.0-rc2).
+const FNN_SHA256: Record<string, string> = {
+  "x86_64-linux": "1e2258c2738b496866e1978adec6b2acec46f7dda48e94c160a27a53e60f47fb",
+};
 const ROOT = new URL("../", import.meta.url).pathname;
 const DIR = join(ROOT, ".fnn");
 
-function target(): string {
+function target(): { arch: string; os: string; asset: string } {
   const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
   const os = process.platform === "darwin" ? "darwin" : "linux";
-  return `fnn_${VERSION}-${arch}-${os}-portable.tar.gz`;
+  return { arch, os, asset: `fnn_${VERSION}-${arch}-${os}-portable.tar.gz` };
+}
+
+function verifyVersion(binary: string): void {
+  const proc = Bun.spawnSync({ cmd: [binary, "--version"] });
+  const out = (proc.stdout.toString() + proc.stderr.toString()).trim();
+  if (proc.exitCode !== 0 || !out.includes(VERSION)) {
+    throw new Error(`unexpected fnn version: "${out.split("\n")[0]}" (expected ${VERSION}). Remove ${binary} and re-run setup.`);
+  }
+  console.log("fnn version ok:", out.split("\n")[0]);
+}
+
+async function verifyHash(path: string, key: string): Promise<void> {
+  const expected = FNN_SHA256[key];
+  if (expected === undefined) {
+    console.warn(`no pinned sha256 for ${key}; verify the release archive yourself`);
+    return;
+  }
+  const hasher = new Bun.CryptoHasher("sha256");
+  hasher.update(await Bun.file(path).arrayBuffer());
+  const actual = Buffer.from(hasher.digest()).toString("hex");
+  if (actual !== expected) {
+    await rm(path, { force: true });
+    throw new Error(`sha256 mismatch for fnn: got ${actual}, expected ${expected}`);
+  }
+  console.log("fnn sha256 ok");
 }
 
 async function main(): Promise<void> {
@@ -18,10 +47,11 @@ async function main(): Promise<void> {
   const binary = join(DIR, "fnn");
   const config = join(DIR, "config/testnet/config.yml");
   if (existsSync(binary) && existsSync(config)) {
+    verifyVersion(binary);
     console.log("fnn already present:", binary);
     return;
   }
-  const asset = target();
+  const { arch, os, asset } = target();
   const url = `https://github.com/nervosnetwork/fiber/releases/download/${VERSION}/${asset}`;
   console.log("downloading", url);
   const response = await fetch(url);
@@ -31,7 +61,10 @@ async function main(): Promise<void> {
   const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", DIR] });
   if (tar.exitCode !== 0) throw new Error("extract failed: " + tar.stderr.toString());
   await rm(archive, { force: true });
-  await rename(join(DIR, "fnn"), binary);
+  if (existsSync(join(DIR, "fnn")) && join(DIR, "fnn") !== binary) await rename(join(DIR, "fnn"), binary);
+  if (!existsSync(binary)) throw new Error("extract finished but fnn binary is missing");
+  await verifyHash(binary, `${arch}-${os}`);
+  verifyVersion(binary);
   await rm(join(DIR, "fnn-cli"), { force: true });
   console.log("ready:", binary);
 }

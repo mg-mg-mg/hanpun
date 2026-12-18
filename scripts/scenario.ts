@@ -26,6 +26,9 @@ const PARENT_RESERVE_CKB = 600n;
 // (V2 commitment lock 점유 99 CKB + shutdown 수수료 1 CKB) — crates/fiber-lib/src/fiber/config.rs
 const REGISTRAR_RESERVE_CKB = 120n;
 const CONFIRM_WINDOW_SEC = 3_600; // 청구서 확인 기한 = Fiber hold invoice expiry (1시간)
+const TERM = "2027 Spring"; // UI·청구서 픽스처(실제 학기 데이터 아님)
+// 수납 담당자의 학생 기록 픽스처: 학번이 여기 있으면 일치, 없으면 불일치로 처리한다(실제 학생 데이터 없음).
+const STUDENT_RECORDS = new Map<string, { term: string }>([["20261234", { term: TERM }]]);
 const SHANNON = 100_000_000n;
 const CKB_RPC = "https://testnet.ckb.dev/rpc";
 const LOCK_CODE_HASH = "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8";
@@ -470,7 +473,12 @@ async function main(): Promise<void> {
       };
       await writeFile(fundingPath, JSON.stringify(record, null, 2));
     } else {
-      fundingConfirmMs = previous?.channelId === channelId ? previous.confirmMs : 0;
+      if (previous?.channelId !== channelId) {
+        throw new Error(
+          `reusing channel ${channelId.slice(0, 10)}… but .fnn/funding.json has no matching funding record — run with --fresh-channel from a clean .fnn state so the channel-opening evidence is recorded`,
+        );
+      }
+      fundingConfirmMs = previous.confirmMs;
     }
 
     type Scenario = {
@@ -482,16 +490,19 @@ async function main(): Promise<void> {
       lockMs: number;
       outcome: "Paid" | "Cancelled";
       outcomeMs: number;
+      offeredTlcBefore: string;
+      offeredTlcHeld: string;
     };
     const scenarios: Scenario[] = [];
-    const plans: { studentId: string; matched: boolean; outcome: "settle" | "cancel" }[] = [
-      { studentId: "20261234", matched: true, outcome: "settle" },
-      { studentId: "20261324", matched: false, outcome: "cancel" },
+    const plans: { studentId: string; outcome: "settle" | "cancel" }[] = [
+      { studentId: "20261234", outcome: "settle" },
+      { studentId: "20261324", outcome: "cancel" },
     ];
     const t0 = Date.now();
     let payerLocalBeforeCancel = 0n;
     let offeredBeforeCancel = 0n;
     let cancelStartedAt = 0;
+    let cancelledAtMs: number | null = null;
     let firstInvoiceIssuedAt = 0;
     for (const plan of plans) {
       const preimage = toHex(random32());
@@ -501,7 +512,7 @@ async function main(): Promise<void> {
         {
           amount: hex(INVOICE_CKB * SHANNON),
           currency: "Fibt",
-          description: `Tuition ${plan.studentId}`,
+          description: `Tuition ${plan.studentId} ${TERM}`,
           payment_hash: hash,
           hash_algorithm: "sha256",
           expiry: hex(BigInt(CONFIRM_WINDOW_SEC)),
@@ -519,49 +530,62 @@ async function main(): Promise<void> {
         payerLocalBeforeCancel = BigInt(before.local_balance);
         offeredBeforeCancel = BigInt(before.offered_tlc_balance);
       }
+      const baselineThis = baselines.get(channelId) ?? 0n;
       const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
       await waitInvoiceStatus(b, hash, "Received", 30_000);
       const lockMs = Date.now() - sendStarted; // send_payment 호출 직전 → Received 관측까지
       const arrivedIso = now();
       const afterSend = await channelSnapshot(a, infoB.pubkey);
-      const carrying = afterSend.filter(
-        (item) =>
-          BigInt(item.offered_tlc_balance) - (baselines.get(item.channel_id) ?? 0n) >= INVOICE_CKB * SHANNON,
+      const thisChannel = afterSend.find((item) => item.channel_id === channelId);
+      if (thisChannel === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing after payment`);
+      const heldDelta = BigInt(thisChannel.offered_tlc_balance) - baselineThis;
+      const otherChanged = afterSend.filter(
+        (item) => item.channel_id !== channelId && BigInt(item.offered_tlc_balance) !== (baselines.get(item.channel_id) ?? 0n),
       );
-      if (!carrying.some((item) => item.channel_id === channelId)) {
+      if (heldDelta !== INVOICE_CKB * SHANNON || otherChanged.length > 0) {
         throw new Error(
-          `payment for ${plan.studentId} was not routed over channel ${channelId.slice(0, 10)}… (held TLC increase found on: ${carrying.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
+          `payment for ${plan.studentId} did not add exactly ${INVOICE_CKB} CKB of offered TLC on channel ${channelId.slice(0, 10)}… (delta ${heldDelta.toString()} shannons; other channels changed: ${otherChanged.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
         );
       }
       const outcomeStarted = Date.now();
       if (plan.outcome === "settle") {
         await b.call("settle_invoice", [{ payment_hash: hash, payment_preimage: preimage }]);
         await waitInvoiceStatus(b, hash, "Paid", 20_000);
-        const settleClearStart = Date.now();
-        for (;;) {
-          const current = await payerChannel(a, channelId);
-          if (BigInt(current.offered_tlc_balance) <= (baselines.get(channelId) ?? 0n)) break;
-          if (Date.now() - settleClearStart > 10_000) throw new Error("held TLC did not clear after settle_invoice");
-          await sleep(700);
-        }
       } else {
         cancelStartedAt = Date.now();
         await b.call("cancel_invoice", [{ payment_hash: hash }]);
         await waitInvoiceStatus(b, hash, "Cancelled", 20_000);
       }
+      // 계약 결과 관측(Paid/Cancelled)까지만 잰다. 채널 TLC 해소 확인은 이 뒤에 따로 한다.
       const outcomeMs = Date.now() - outcomeStarted;
       console.log(plan.studentId, plan.outcome, "lock", lockMs, "ms", "outcome", outcomeMs, "ms");
+      const matched = STUDENT_RECORDS.has(plan.studentId);
+      if (matched !== (plan.outcome === "settle")) {
+        throw new Error(`student-record fixture mismatch for ${plan.studentId}: record=${matched}, outcome=${plan.outcome}`);
+      }
       scenarios.push({
         studentId: plan.studentId,
-        matched: plan.matched,
+        matched,
         hash,
         invoiceAddress,
         arrivedIso,
         lockMs,
         outcome: plan.outcome === "settle" ? "Paid" : "Cancelled",
         outcomeMs,
+        offeredTlcBefore: baselineThis.toString(),
+        offeredTlcHeld: BigInt(thisChannel.offered_tlc_balance).toString(),
       });
+      if (plan.outcome === "settle") {
+        // 정산 뒤에도 held TLC가 결제 전 기준값으로 정확히 돌아왔는지 확인한다(결과 시간에는 포함하지 않음).
+        const settleClearStart = Date.now();
+        for (;;) {
+          const current = await payerChannel(a, channelId);
+          if (BigInt(current.offered_tlc_balance) === baselineThis) break;
+          if (Date.now() - settleClearStart > 10_000) throw new Error("held TLC did not return to its baseline after settle_invoice");
+          await sleep(700);
+        }
+      }
     }
 
     // 취소가 기록 대상 채널에 반영되어 미결 TLC가 사라지는지 확인한다(전액 반환 증거).
@@ -571,20 +595,21 @@ async function main(): Promise<void> {
     const tlcStart = cancelStartedAt > 0 ? cancelStartedAt : Date.now();
     for (;;) {
       const current = await payerChannel(a, channelId);
-      if (BigInt(current.offered_tlc_balance) <= offeredBeforeCancel) {
+      if (BigInt(current.offered_tlc_balance) === offeredBeforeCancel) {
         tlcClearedMs = Date.now() - tlcStart;
+        cancelledAtMs = Date.now() - t0;
         break;
       }
       if (Date.now() - tlcStart > 25_000) break;
       await sleep(700);
     }
-    if (tlcClearedMs === null) throw new Error("held TLC did not clear after cancel_invoice — refund path unverified");
+    if (tlcClearedMs === null || cancelledAtMs === null) throw new Error("held TLC did not clear after cancel_invoice — refund path unverified");
 
-    // 취소한 금액이 같은 채널의 송금자 잔액으로 실제 돌아왔는지 대조한다(수수료 오차 0.01 CKB 허용).
+    // 취소한 금액이 같은 채널의 송금자 잔액으로 정확히 돌아왔는지 대조한다(허용 오차 없음).
     const afterCancel = await payerChannel(a, channelId);
     const refundShortfall = payerLocalBeforeCancel - BigInt(afterCancel.local_balance);
-    if (refundShortfall > 1_000_000n) {
-      throw new Error(`refund not returned to the payer on channel ${channelId.slice(0, 10)}…: shortfall ${refundShortfall.toString()} shannons`);
+    if (refundShortfall !== 0n) {
+      throw new Error(`refund not returned exactly to the payer on channel ${channelId.slice(0, 10)}…: shortfall ${refundShortfall.toString()} shannons`);
     }
 
     const finalView = await payerChannel(a, channelId);
@@ -607,7 +632,7 @@ async function main(): Promise<void> {
           minute: "2-digit",
         }) + " KST",
       university: "Seorae University (서라대학교)", // UI 픽스처(실존 대학 아님)
-      term: "2027 Spring", // UI 픽스처
+      term: TERM, // UI·청구서 픽스처
       parentPubkey: infoA.pubkey,
       registrarPubkey: infoB.pubkey,
       channelId,
@@ -630,7 +655,7 @@ async function main(): Promise<void> {
         { phase: "paid" as const, atMs: match === undefined ? 0 : elapsed(match.arrivedIso) + match.outcomeMs },
         {
           phase: "cancelled" as const,
-          atMs: mismatch === undefined ? 0 : elapsed(mismatch.arrivedIso) + mismatch.outcomeMs + tlcClearedMs,
+          atMs: mismatch === undefined ? 0 : cancelledAtMs ?? 0,
         },
       ],
       rpc: rpcLog,
@@ -646,6 +671,7 @@ async function main(): Promise<void> {
         invoiceIssuedAt: new Date(firstInvoiceIssuedAt).toISOString(),
         startBalancesCkb: { parent: Number(balance / SHANNON), registrar: Number(registrarBalance / SHANNON) },
         scenarios,
+        studentRecordFixture: { records: [...STUDENT_RECORDS.keys()], note: "test fixture — not real student data" },
       },
     };
     const json = JSON.stringify(trace, null, 2);
