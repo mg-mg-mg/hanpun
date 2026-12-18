@@ -95,8 +95,9 @@ Testnet keys stay in `.fnn/nodeA|nodeB/ckb/key` (git-ignored, mode 0600). As `fn
 |---|---|
 | ![Pay](docs/screenshots/pay-locked.png) | Parent view after the payment is held (`Received`), timeline shows 0.714 s |
 | ![Registrar](docs/screenshots/registrar.png) | Registrar view: the matched payment (Student ID 20261234) awaiting the registrar's check |
-| ![Receipt](docs/screenshots/receipt.png) | Receipt with payment hash, channel ID, Received/Settled timestamps and the Fiber invoice amount |
-| ![Refunded](docs/screenshots/registrar-refunded.png) | After Confirm and Refund: Paid row and Cancelled mismatch row (mismatch arrives after the first confirmation, in recorded order) |
+| ![Receipt](docs/screenshots/receipt.png) | Receipt with payment hash, channel ID, Received time, `≈` Settled time (0.703 s after the confirm call) and the Fiber invoice amount |
+| ![Mismatch](docs/screenshots/registrar-mismatch.png) | After **Record second arrival**: the second recorded payment (Student ID 20261324) arrives, does not match the record fixture, and offers Refund |
+| ![Refunded](docs/screenshots/registrar-refunded.png) | After **Refund**: Paid row and Cancelled mismatch row |
 | ![Evidence](docs/screenshots/evidence.png) | Fiber evidence: channel, full funding outpoint, funding states, latencies, RPC calls, real vs mocked |
 
 ## Evidence
