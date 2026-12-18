@@ -3,7 +3,7 @@
 import { Window } from "happy-dom";
 import { readFileSync } from "node:fs";
 
-type TraceShape = { channelId: string; fundingConfirmMs: number; evidence: { offeredTlcClearedMs: number; scenarios: { lockMs: number }[] } };
+type TraceShape = { channelId: string; fundingConfirmMs: number; nowIso: string; evidence: { offeredTlcClearedMs: number; scenarios: { lockMs: number; invoiceDeadlineIso?: string }[] } };
 const traceJson = JSON.parse(readFileSync(new URL("../trace.json", import.meta.url), "utf8")) as TraceShape;
 const html = readFileSync(new URL("../web/dist/hanpun.html", import.meta.url), "utf8");
 const win = new Window({ url: "https://hanpun.local/" });
@@ -94,7 +94,46 @@ const collectBtn2 = [...(win2.document.querySelectorAll("#app button"))].find((b
 collectBtn2?.click();
 await wait(100);
 const text2c = win2.document.querySelector("#app")?.textContent ?? "";
-check("Expired registrar view has no Confirm or Refund actions", text2c.includes("Registrar") && !text2c.includes("Confirm registration") && !text2c.includes("Record second arrival"));
+const labels2c = [...win2.document.querySelectorAll("#app button")].map((b) => b.textContent ?? "");
+check("Expired registrar view has no Confirm, Refund or arrival action", text2c.includes("Registrar") && !labels2c.some((l) => l.includes("Confirm registration") || l.includes("Refund") || l.includes("Record second arrival")));
+
+// Held-payment expiry smoke: pay → confirm → second arrival, then advance the clock to between the
+// first invoice's deadline and the second invoice's later deadline; Refund must still work.
+const win3 = new Window({ url: "https://hanpun.local/" });
+for (const key of ["document", "window", "location", "navigator", "Event", "MouseEvent", "HTMLElement", "Node", "Element", "CustomEvent", "performance", "requestAnimationFrame", "setTimeout", "clearTimeout", "URL"]) {
+  const value = (win3 as unknown as Record<string, unknown>)[key];
+  if (value !== undefined) g[key] = value;
+}
+win3.document.write(html);
+for (const script of [...win3.document.querySelectorAll("script")]) {
+  const code = script.textContent ?? "";
+  if (code.trim().length === 0) continue;
+  new Function(code)();
+}
+const b3 = (label: string, exact = false) => [...win3.document.querySelectorAll("#app button")].find((b) => exact ? (b.textContent ?? "").trim() === label : (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
+const t3 = () => win3.document.querySelector("#app")?.textContent ?? "";
+await wait(300);
+b3("Pay with Fiber")?.click();
+await wait(2_000);
+b3("Review as registrar")?.click();
+await wait(150);
+b3("Confirm registration", true)?.click();
+await wait(150);
+const d1 = Date.parse(traceJson.evidence.scenarios[0]?.invoiceDeadlineIso ?? "1970-01-01T00:00:00Z");
+const d2 = Date.parse(traceJson.evidence.scenarios[1]?.invoiceDeadlineIso ?? "1970-01-01T00:00:00Z");
+const nowIsoMs = Date.parse(traceJson.nowIso);
+const startNow3 = win3.performance.now();
+win3.performance.now = () => startNow3 + (d2 - nowIsoMs) - 300;
+await wait(150);
+b3("Collect")?.click();
+await wait(150);
+b3("Record second arrival")?.click();
+await wait(150);
+const refund3 = [...win3.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") as HTMLButtonElement | undefined;
+check("Second invoice still offers Refund after first invoice deadline, before its own deadline", d2 > d1 && refund3 !== undefined && !refund3.disabled && nowIsoMs + (d2 - nowIsoMs) - 300 > d1 && nowIsoMs + (d2 - nowIsoMs) - 300 < d2);
+refund3?.click();
+await wait(150);
+check("Refund succeeds inside the second invoice window", t3().includes("Cancelled") && t3().includes("Full amount returned"));
 
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));

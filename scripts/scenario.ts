@@ -6,12 +6,13 @@
 //   bun run scenario --fund     두 노드의 CKB 주소와 잔액을 보여 주고, 둘 다 충분해질 때까지 기다린다
 //   bun run scenario            채널 개통(또는 재사용) 후 두 시나리오를 실행하고 trace를 쓴다
 //   bun run scenario --fresh-channel   기존 채널을 쓰지 않고 새 채널을 개통해 그 증거를 trace에 담는다
+//   bun run scenario --reset-channel-state --fresh-channel   중단된 개통 등으로 남은 노드 채널 DB를 fiber.bak-*로 보관하고 새 정체성으로 새 채널을 연다(지갑 키는 유지)
 //
 // 환경 변수: FIBER_SECRET_KEY_PASSWORD (필수, 노드 키 암호)
 import { Address, Script } from "@ckb-ccc/core";
 import { type Subprocess, spawn } from "bun";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
@@ -336,6 +337,20 @@ async function main(): Promise<void> {
     const actual = decideOutcome(studentId);
     if (actual !== expected) throw new Error(`student-record fixture self-check failed for ${studentId}: got ${actual}, expected ${expected}`);
   }
+  if (process.argv.includes("--reset-channel-state")) {
+    const stamp = Date.now();
+    for (const name of ["nodeA", "nodeB"]) {
+      const dir = join(ROOT, ".fnn", name, "fiber");
+      if (existsSync(dir)) {
+        const backup = join(ROOT, ".fnn", name, `fiber.bak-${stamp}`);
+        await rename(dir, backup);
+        console.log("archived", dir, "→", backup);
+      }
+    }
+    await rm(join(ROOT, ".fnn/identity.json"), { force: true });
+    await rm(join(ROOT, ".fnn/funding.json"), { force: true });
+    console.log("channel state reset — new node identity, wallet keys in ckb/ kept");
+  }
   for (const spec of NODES) await prepareConfig(spec);
   for (const spec of NODES) {
     await assertPortFree(spec.rpcPort);
@@ -419,25 +434,41 @@ async function main(): Promise<void> {
     const fresh = process.argv.includes("--fresh-channel");
     const payerAllChannels = (await a.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
     const registrarAllChannels = (await b.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
+    const describe = (node: string, list: ChannelView[]) =>
+      `${node}: ${list.map((item) => `${item.channel_id.slice(0, 10)}… ${item.state.state_name}`).join(", ")}`;
+    const unfinishedPayer = payerAllChannels.filter((item) => item.state.state_name !== "ChannelReady");
+    const unfinishedRegistrar = registrarAllChannels.filter((item) => item.state.state_name !== "ChannelReady");
+    if (unfinishedPayer.length > 0 || unfinishedRegistrar.length > 0) {
+      throw new Error(
+        `unfinished channel(s) from an interrupted attempt — ${describe("parent", unfinishedPayer)}; ${describe("registrar", unfinishedRegistrar)}. Wait for completion, or run \`bun run scenario --reset-channel-state --fresh-channel\` to archive both node channel databases (fiber.bak-*) and open a new channel from the same wallet keys.`,
+      );
+    }
     const readyChannels = payerAllChannels.filter(
       (item) => item.pubkey === infoB.pubkey && item.state.state_name === "ChannelReady",
     );
-    const unfinished = payerAllChannels.filter((item) => item.state.state_name !== "ChannelReady");
-    if (unfinished.length > 0) {
-      throw new Error(
-        `parent node has ${unfinished.length} unfinished channel(s) (${unfinished.map((item) => `${item.channel_id.slice(0, 10)}… ${item.state.state_name}`).join(", ")}) from an interrupted previous attempt — wait for it to finish or start from a clean .fnn state before opening or reusing a channel`,
-      );
-    }
+    const registrarReady = registrarAllChannels.filter(
+      (item) => item.pubkey === infoA.pubkey && item.state.state_name === "ChannelReady",
+    );
     if (fresh && (payerAllChannels.length > 0 || registrarAllChannels.length > 0)) {
       throw new Error(
-        `--fresh-channel needs nodes with no channels (parent has ${payerAllChannels.length}, registrar has ${registrarAllChannels.length}). Run without it to reuse the existing channel, or start from a clean .fnn state.`,
+        `--fresh-channel needs nodes with no channels (parent has ${payerAllChannels.length}, registrar has ${registrarAllChannels.length}). Run without it to reuse the existing channel, or add --reset-channel-state to archive the channel databases first.`,
       );
     }
     const reuse = !fresh && readyChannels.length > 0;
-    if (reuse && readyChannels.length > 1) {
+    if (!fresh && !reuse && (payerAllChannels.length > 0 || registrarAllChannels.length > 0)) {
       throw new Error(
-        `found ${readyChannels.length} ready channels with the registrar (${readyChannels.map((item) => item.channel_id.slice(0, 10) + "…").join(", ")}). Payment routing could use any of them, so evidence would not be attributable to one channel — close extra channels or start from a clean .fnn state.`,
+        `channel(s) exist but none is a ready channel with the registrar peer (${describe("parent", payerAllChannels)}; ${describe("registrar", registrarAllChannels)}) — run --reset-channel-state --fresh-channel to start from archived channel databases.`,
       );
+    }
+    if (reuse) {
+      const p = readyChannels[0];
+      const r = registrarReady[0];
+      if (readyChannels.length !== 1 || registrarReady.length !== 1 || p === undefined || r === undefined ||
+          r.channel_id !== p.channel_id || r.channel_outpoint !== p.channel_outpoint) {
+        throw new Error(
+          `bilateral channel check failed: ready channel(s) parent=[${readyChannels.map((item) => `${item.channel_id.slice(0, 10)}…`).join(", ")}] registrar=[${registrarReady.map((item) => `${item.channel_id.slice(0, 10)}…`).join(", ")}]; both peers must have exactly one ChannelReady channel with the same channel ID and outpoint`,
+        );
+      }
     }
     if (!reuse) {
       if (balance < PARENT_RESERVE_CKB * SHANNON) {
@@ -461,7 +492,7 @@ async function main(): Promise<void> {
       channel = readyChannels[0] as ChannelView;
       if (previous === undefined || previous.channelId !== channel.channel_id || previous.outpoint !== channel.channel_outpoint) {
         throw new Error(
-          `reusing channel ${channel.channel_id.slice(0, 10)}… but .fnn/funding.json does not match its channel ID and outpoint — run with --fresh-channel from a clean .fnn state so the channel-opening evidence is recorded`,
+          `a ChannelReady channel ${channel.channel_id.slice(0, 10)}… exists on both nodes but .fnn/funding.json has no matching opening record (an opening was interrupted before the record was written) — run \`bun run scenario --reset-channel-state --fresh-channel\` to archive the channel databases and record a new opening`,
         );
       }
       channelStates = previous.states;
@@ -499,7 +530,7 @@ async function main(): Promise<void> {
     } else {
       if (previous === undefined || previous.channelId !== channelId || previous.outpoint !== fundingOutpoint) {
         throw new Error(
-          `reusing channel ${channelId.slice(0, 10)}… but .fnn/funding.json has no matching funding record and outpoint — run with --fresh-channel from a clean .fnn state so the channel-opening evidence is recorded`,
+          `reusing channel ${channelId.slice(0, 10)}… but .fnn/funding.json has no matching funding record and outpoint — run \`bun run scenario --reset-channel-state --fresh-channel\` to archive the channel databases and record a new opening`,
         );
       }
       fundingConfirmMs = previous.confirmMs;
@@ -575,10 +606,10 @@ async function main(): Promise<void> {
       if (firstInvoiceIssuedAt === 0) firstInvoiceIssuedAt = invoiceIssuedAtMs;
       const invoiceAddress = invoice.invoice_address ?? "";
       if (invoiceAddress === "") throw new Error("new_invoice returned no invoice_address");
-      // 결제 전 offered TLC 기준값(채널별)을 남긴다. 결제가 이 채널에 실제로 걸렸는지 델타로 확인한다.
-      const peerChannelsBefore = await channelSnapshot(a, infoB.pubkey);
-      const baselines = new Map(peerChannelsBefore.map((item) => [item.channel_id, BigInt(item.offered_tlc_balance)]));
-      const before = peerChannelsBefore.find((item) => item.channel_id === channelId);
+      // 결제 전 송금자 노드의 모든 채널 offered TLC 기준값을 남긴다. 결제가 이 채널에만 정확히 걸렸는지 전체 채널로 확인한다.
+      const payerChannelsBefore = (await a.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
+      const baselines = new Map(payerChannelsBefore.map((item) => [item.channel_id, BigInt(item.offered_tlc_balance)]));
+      const before = payerChannelsBefore.find((item) => item.channel_id === channelId);
       if (before === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing before payment`);
       const regBefore = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
       if (regBefore === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing on the registrar node before payment`);
@@ -598,7 +629,7 @@ async function main(): Promise<void> {
       await waitInvoiceStatus(b, hash, "Received", 30_000);
       const lockMs = Date.now() - sendStarted; // send_payment 호출 직전 → Received 관측까지
       const arrivedIso = now();
-      const afterSend = await channelSnapshot(a, infoB.pubkey);
+      const afterSend = (await a.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
       const thisChannel = afterSend.find((item) => item.channel_id === channelId);
       if (thisChannel === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing after payment`);
       const regHeld = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
@@ -608,6 +639,8 @@ async function main(): Promise<void> {
       const otherChanged = afterSend.filter(
         (item) => item.channel_id !== channelId && BigInt(item.offered_tlc_balance) !== (baselines.get(item.channel_id) ?? 0n),
       );
+      const unseenChannel = afterSend.find((item) => !baselines.has(item.channel_id));
+      if (unseenChannel !== undefined) throw new Error(`a new channel ${unseenChannel.channel_id.slice(0, 10)}… appeared during payment — attribution unclear`);
       if (heldDelta !== INVOICE_CKB * SHANNON || otherChanged.length > 0) {
         throw new Error(
           `payment for ${plan.studentId} did not add exactly ${INVOICE_CKB} CKB of offered TLC on channel ${channelId.slice(0, 10)}… (delta ${heldDelta.toString()} shannons; other channels changed: ${otherChanged.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,

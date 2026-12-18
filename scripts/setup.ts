@@ -26,20 +26,61 @@ function verifyVersion(binary: string): void {
   console.log("fnn version ok:", out.split("\n")[0]);
 }
 
-async function verifyHash(path: string, key: string): Promise<void> {
+async function verifyHash(path: string, key: string): Promise<boolean> {
   const expected = FNN_SHA256[key];
-  if (expected === undefined) {
-    console.warn(`no pinned extracted-binary sha256 for ${key}; version check only`);
-    return;
-  }
-  const hasher = new Bun.CryptoHasher("sha256");
-  hasher.update(await Bun.file(path).arrayBuffer());
-  const actual = Buffer.from(hasher.digest()).toString("hex");
+  if (expected === undefined) return false;
+  const actual = await sha256File(path);
   if (actual !== expected) {
     await rm(path, { force: true });
     throw new Error(`sha256 mismatch for fnn: got ${actual}, expected ${expected}`);
   }
-  console.log("fnn extracted-binary sha256 ok");
+  console.log("fnn extracted-binary sha256 ok (pinned)");
+  return true;
+}
+
+/** Verify a downloaded archive against the GitHub release asset digest; returns false if the API has no digest. */
+async function verifyArchiveDigest(path: string, asset: string): Promise<boolean> {
+  const digest = await releaseDigest(asset);
+  if (digest === undefined) return false;
+  const actual = await sha256File(path);
+  if (actual !== digest) {
+    await rm(path, { force: true });
+    throw new Error(`archive sha256 mismatch: got ${actual}, GitHub release digest is ${digest}`);
+  }
+  console.log("release archive sha256 ok (GitHub release asset digest)");
+  return true;
+}
+
+/** No pinned digest for this platform: verify the cached binary byte-for-byte against the release archive. Fails closed. */
+async function verifyCachedAgainstRelease(binary: string, asset: string): Promise<void> {
+  const digest = await releaseDigest(asset);
+  if (digest === undefined) {
+    throw new Error(
+      `cannot verify existing fnn for this platform: no pinned sha256 and no GitHub release digest available — remove ${binary} and re-run setup with network access`,
+    );
+  }
+  const tmp = join(DIR, ".verify-tmp");
+  await rm(tmp, { recursive: true, force: true });
+  await mkdir(tmp, { recursive: true });
+  try {
+    const url = `https://github.com/nervosnetwork/fiber/releases/download/${VERSION}/${asset}`;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`verify download failed: ${response.status}`);
+    const archive = join(tmp, asset);
+    await writeFile(archive, new Uint8Array(await response.arrayBuffer()));
+    const actual = await sha256File(archive);
+    if (actual !== digest) throw new Error(`release archive digest mismatch during cached-binary verification: got ${actual}, expected ${digest}`);
+    const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", tmp] });
+    if (tar.exitCode !== 0) throw new Error("verify extract failed");
+    const extracted = join(tmp, "fnn");
+    if (!existsSync(extracted)) throw new Error("verified archive has no fnn binary");
+    if ((await sha256File(extracted)) !== (await sha256File(binary))) {
+      throw new Error(`existing fnn binary does not match the verified release archive — remove ${binary} and re-run setup`);
+    }
+    console.log("existing fnn verified against the GitHub release archive (fail-closed)");
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 }
 
 /** GitHub release asset digest (sha256) — same for every platform, verified before extracting. */
@@ -68,8 +109,9 @@ async function main(): Promise<void> {
   const binary = join(DIR, "fnn");
   const config = join(DIR, "config/testnet/config.yml");
   if (existsSync(binary) && existsSync(config)) {
-    const { arch, os } = target();
-    await verifyHash(binary, `${arch}-${os}`);
+    const { arch, os, asset } = target();
+    const pinned = await verifyHash(binary, `${arch}-${os}`);
+    if (!pinned) await verifyCachedAgainstRelease(binary, asset);
     verifyVersion(binary);
     console.log("fnn already present:", binary);
     return;
@@ -81,23 +123,23 @@ async function main(): Promise<void> {
   if (!response.ok) throw new Error(`download failed: ${response.status}`);
   const archive = join(DIR, asset);
   await writeFile(archive, new Uint8Array(await response.arrayBuffer()));
-  const digest = await releaseDigest(asset);
-  if (digest !== undefined) {
-    const actual = await sha256File(archive);
-    if (actual !== digest) {
-      await rm(archive, { force: true });
-      throw new Error(`archive sha256 mismatch: got ${actual}, GitHub release digest is ${digest}`);
-    }
-    console.log("release archive sha256 ok (GitHub release asset digest)");
-  } else {
-    console.warn(`GitHub release digest unavailable for ${asset}; checking pinned extracted-binary sha256 instead`);
+  const archiveVerified = await verifyArchiveDigest(archive, asset);
+  if (!archiveVerified && FNN_SHA256[`${arch}-${os}`] === undefined) {
+    await rm(archive, { force: true });
+    throw new Error(
+      `cannot verify downloaded fnn for ${arch}-${os}: GitHub release digest unavailable and no pinned binary sha256 — refusing to run an unverified binary`,
+    );
   }
   const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", DIR] });
   if (tar.exitCode !== 0) throw new Error("extract failed: " + tar.stderr.toString());
   await rm(archive, { force: true });
   if (existsSync(join(DIR, "fnn")) && join(DIR, "fnn") !== binary) await rename(join(DIR, "fnn"), binary);
   if (!existsSync(binary)) throw new Error("extract finished but fnn binary is missing");
-  await verifyHash(binary, `${arch}-${os}`);
+  const pinned = await verifyHash(binary, `${arch}-${os}`);
+  if (!pinned && !archiveVerified) {
+    await rm(binary, { force: true });
+    throw new Error("could not verify downloaded fnn: neither archive digest nor pinned binary sha256 was available");
+  }
   verifyVersion(binary);
   await rm(join(DIR, "fnn-cli"), { force: true });
   console.log("ready:", binary);
