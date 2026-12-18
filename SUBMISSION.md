@@ -47,8 +47,8 @@ Status: testnet product with a real Fiber channel, real held payment, real settl
 
 ## 5. Video demonstration
 
-- Video (2:30, narrated, 720p): **https://mg-mg-mg.github.io/hanpun/docs/video/hanpun-demo.mp4** — frames are the current hosted page (same run as `trace.json`), source-quote cards, and a terminal frame showing the recorded `bun run scenario` output (nodes, funding states, RPC lines, settle/cancel).
-- Script: `DEMO_SCRIPT.md`. The shipped video is a 2:30 cut of the script.
+- Video (2:44, narrated, 1080p): **https://mg-mg-mg.github.io/hanpun/docs/video/hanpun-demo.mp4** — frames are the current hosted page (same run as `trace.json`), source-quote cards, and a terminal frame showing the recorded `bun run scenario` output (nodes, funding states, RPC lines, settle/cancel).
+- Script: `DEMO_SCRIPT.md` — the shipped video matches the narration and timing table there.
 
 ## 6. Technical breakdown — how the project uses Fiber
 
