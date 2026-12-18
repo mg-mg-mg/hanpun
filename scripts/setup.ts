@@ -130,16 +130,29 @@ async function main(): Promise<void> {
       `cannot verify downloaded fnn for ${arch}-${os}: GitHub release digest unavailable and no pinned binary sha256 — refusing to run an unverified binary`,
     );
   }
-  const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", DIR] });
-  if (tar.exitCode !== 0) throw new Error("extract failed: " + tar.stderr.toString());
-  await rm(archive, { force: true });
-  if (existsSync(join(DIR, "fnn")) && join(DIR, "fnn") !== binary) await rename(join(DIR, "fnn"), binary);
-  if (!existsSync(binary)) throw new Error("extract finished but fnn binary is missing");
-  const pinned = await verifyHash(binary, `${arch}-${os}`);
-  if (!pinned && !archiveVerified) {
-    await rm(binary, { force: true });
-    throw new Error("could not verify downloaded fnn: neither archive digest nor pinned binary sha256 was available");
+  const extractDir = join(DIR, `.extract-${Date.now()}`);
+  await mkdir(extractDir, { recursive: true });
+  const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", extractDir] });
+  if (tar.exitCode !== 0) {
+    await rm(extractDir, { recursive: true, force: true });
+    throw new Error("extract failed: " + tar.stderr.toString());
   }
+  await rm(archive, { force: true });
+  const extracted = join(extractDir, "fnn");
+  if (!existsSync(extracted)) {
+    await rm(extractDir, { recursive: true, force: true });
+    throw new Error("extract finished but fnn binary is missing");
+  }
+  // 발췌본을 임시 폴더에서 먼저 검증한다 — 아카이브 digest가 없으면 고정된 바이너리 sha256과 일치해야만 설치한다.
+  if (!archiveVerified) {
+    const extractedPinned = await verifyHash(extracted, `${arch}-${os}`);
+    if (!extractedPinned) {
+      await rm(extractDir, { recursive: true, force: true });
+      throw new Error("could not verify downloaded fnn: archive digest unavailable and the extracted binary does not match the pinned sha256 — refusing to install it");
+    }
+  }
+  await rename(extracted, binary);
+  await rm(extractDir, { recursive: true, force: true });
   verifyVersion(binary);
   await rm(join(DIR, "fnn-cli"), { force: true });
   console.log("ready:", binary);

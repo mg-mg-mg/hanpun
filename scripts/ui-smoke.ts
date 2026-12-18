@@ -85,6 +85,7 @@ check("Refund shows a dedicated second-payment refund receipt with its hash, amo
 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));
+check("Explorer link carries a focus key for re-render safety", win.document.querySelector('#app a[data-focus-key="explorer-tx"]') !== null);
 check("Evidence shows recorded latencies", text().includes(String(traceJson.fundingConfirmMs / 1000)) && text().includes(String(traceJson.evidence.offeredTlcClearedMs / 1000)));
 check("Evidence lists what is real and what is mocked", text().includes("What is real") && text().includes("What is mocked") && text().includes("student records (fixtures)"));
 

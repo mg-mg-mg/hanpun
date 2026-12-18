@@ -209,7 +209,7 @@ function evidence() {
     ${row("Registrar pubkey", escapeText(trace.registrarPubkey))}
     ${row("Channel ID", `<code class="hash">${escapeText(trace.channelId)}</code>`)}
     ${row("Funding outpoint", `<code class="hash">${escapeText(trace.fundingOutpoint)}</code>`)}
-    ${row("Channel funding tx", `<a href="https://pudge.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noreferrer">${txHash} (explorer)</a>`)}
+    ${row("Channel funding tx", `<a data-focus-key="explorer-tx" href="https://pudge.explorer.nervos.org/transaction/${txHash}" target="_blank" rel="noreferrer">${txHash} (explorer)</a>`)}
     ${row("Channel ready after", `${seconds(trace.fundingConfirmMs)}${trace.fundingReadyAt ? ` (ready at ${time(Date.parse(trace.fundingReadyAt))})` : ""}`)}
     ${trace.evidence.startBalancesCkb ? row("Wallets at start", `parent ${trace.evidence.startBalancesCkb.parent} CKB · registrar ${trace.evidence.startBalancesCkb.registrar} CKB`) : ""}
     ${states === "" ? "" : row("Funding states", states)}

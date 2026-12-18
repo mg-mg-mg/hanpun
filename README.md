@@ -102,7 +102,7 @@ Testnet keys stay in `.fnn/nodeA|nodeB/ckb/key` (git-ignored, mode 0600). As `fn
 | ![Mismatch](docs/screenshots/registrar-mismatch.png) | After **Record second arrival**: the second recorded payment (Student ID 20261324) arrives, does not match the record fixture, and offers Refund |
 | ![Refunded](docs/screenshots/registrar-refunded.png) | After **Refund**: Paid row and Cancelled mismatch row, with the second-payment refund receipt (payment hash, amount, Cancelled 1 ms, TLC baseline 0.703 s, shortfall 0 shannon) |
 | ![Evidence](docs/screenshots/evidence.png) | Fiber evidence (top): channel, full funding outpoint, funding states, latencies, wallets at start, real vs mocked |
-| ![Evidence RPC](docs/screenshots/evidence-rpc.png) | Fiber evidence (scrolled): hold invoice hashes and the 8 money/channel RPC calls tagged parent/registrar with latency |
+| ![Evidence RPC](docs/screenshots/evidence-rpc.png) | Fiber evidence (scrolled): hold invoice hashes, the RPC summary line (8 money/channel calls, 50 state polls hidden) and the first calls (connect_peer, open_channel); the full 8-call list is on the page and in `trace.json` |
 
 The scrolled mismatch, refunded and Evidence-RPC frames start below the top banner, so the banner wording is not visible in them; they were re-captured from the current build and their pixels are unchanged.
 

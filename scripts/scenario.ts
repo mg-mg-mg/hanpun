@@ -431,6 +431,23 @@ async function main(): Promise<void> {
   const a = new FiberRpc("http://127.0.0.1:8227", "parent");
   const b = new FiberRpc("http://127.0.0.1:8237", "registrar");
   const fundingPath = join(ROOT, ".fnn/funding.json");
+  const pendingPaymentPath = join(ROOT, ".fnn/pending-payment.json");
+  if (existsSync(pendingPaymentPath)) {
+    try {
+      const pending = JSON.parse(await readFile(pendingPaymentPath, "utf8")) as { paymentHash?: string; channelId?: string; studentId?: string };
+      console.log("WARNING: pending payment record from a previous run:", JSON.stringify(pending), "— if get_invoice shows Open or Received, cancel it with cancel_invoice (payment_hash above), then confirm offered TLC is back to baseline before reusing this channel");
+    } catch {
+      console.log("WARNING: unreadable .fnn/pending-payment.json from a previous run — inspect it before reusing the channel");
+    }
+  }
+  const clearPendingRecord = async (hash: string): Promise<void> => {
+    try {
+      const parsed = JSON.parse(await readFile(pendingPaymentPath, "utf8")) as { paymentHash?: string };
+      if (parsed.paymentHash === hash) await rm(pendingPaymentPath, { force: true });
+    } catch {
+      // 파일이 없거나 읽을 수 없으면 그대로 둔다.
+    }
+  };
   const previous = await readFunding(fundingPath);
 
   const procs: Subprocess[] = [];
@@ -711,6 +728,8 @@ async function main(): Promise<void> {
         offeredBeforeRegCancel = regOfferedBefore;
       }
       beginHold(liveHold, hash); // 송금 전에 먼저 적는다 — send_payment 응답이 유실되어도 정리 단계가 이 해시를 안다.
+      // 프로세스가 강제 종료되어도 해시를 찾을 수 있도록 발급 직후 파일로 남긴다(검증 끝나면 지운다).
+      await writeFile(pendingPaymentPath, JSON.stringify({ paymentHash: hash, channelId, studentId: plan.studentId, issuedAt: new Date(invoiceIssuedAtMs).toISOString() }, null, 2));
       const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
       await waitInvoiceStatus(b, hash, "Received", 30_000);
@@ -840,6 +859,7 @@ async function main(): Promise<void> {
     // 결과 관측·TLC·잔액 검증이 모두 끝났으므로 정리 추적을 해제한다.
     liveHold.hash = undefined;
     liveHold.terminal = undefined;
+    await rm(pendingPaymentPath, { force: true });
 
     const finalView = await payerChannel(a, channelId);
 
@@ -918,8 +938,10 @@ async function main(): Promise<void> {
     const hash = liveHold.hash;
     if (hash !== undefined && cleanupAction === "skip-paid") {
       console.log("cleanup: invoice", hash, "was already Paid before this later failure — no cancel attempted (a Paid invoice cannot be cancelled); check list_channels if another hold is suspected");
+      await clearPendingRecord(hash);
     } else if (hash !== undefined && cleanupAction === "skip-cancelled") {
       console.log("cleanup: invoice", hash, "was already Cancelled before this later failure — no cancel attempted; confirm offered TLC is back to baseline (list_channels) before reusing this channel");
+      await clearPendingRecord(hash);
     } else if (hash !== undefined && cleanupAction === "cancel") {
       try {
         await b.call("cancel_invoice", [{ payment_hash: hash }]);
@@ -942,8 +964,9 @@ async function main(): Promise<void> {
         }
         if (cleared) {
           console.log("cleanup: cancelled held invoice", hash, "after failure — offered TLC verified back to 0 on both peers");
+          await clearPendingRecord(hash);
         } else {
-          console.log("cleanup: cancel_invoice reported Cancelled for", hash, "but offered TLC was not verified back to 0 within 15 s (parent", parentTlc, ", registrar", registrarTlc, ") — check list_channels before reusing this channel");
+          console.log("cleanup: cancel_invoice reported Cancelled for", hash, "but offered TLC was not verified back to 0 within 15 s (parent", parentTlc, ", registrar", registrarTlc, ") — check list_channels before reusing this channel; pending record kept at .fnn/pending-payment.json");
         }
       } catch (cleanupError) {
         let status = "unknown";
@@ -957,7 +980,7 @@ async function main(): Promise<void> {
           "cleanup FAILED for invoice",
           hash,
           "(get_invoice status:",
-          status + ") — if it is Open or Received, cancel it with cancel_invoice (payment_hash above); if Paid it is already settled; if Cancelled or Expired the invoice is closed but confirm offered TLC is back to baseline with list_channels before reusing this channel; otherwise wait for its expiry before reusing:",
+          status + ") — pending record kept at .fnn/pending-payment.json. If Open or Received, cancel it with cancel_invoice (payment_hash above); if Paid it is already settled; if Cancelled or Expired the invoice is closed but confirm offered TLC is back to baseline with list_channels before reusing this channel; otherwise wait for its expiry before reusing:",
           String(cleanupError),
         );
       }

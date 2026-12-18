@@ -210,7 +210,7 @@ var O={sample:!1,nowIso:"2026-12-18T05:19:35.815Z",deadlineIso:"2026-12-18T06:19
     ${i("Registrar pubkey",c(t.registrarPubkey))}
     ${i("Channel ID",`<code class="hash">${c(t.channelId)}</code>`)}
     ${i("Funding outpoint",`<code class="hash">${c(t.fundingOutpoint)}</code>`)}
-    ${i("Channel funding tx",`<a href="https://pudge.explorer.nervos.org/transaction/${e}" target="_blank" rel="noreferrer">${e} (explorer)</a>`)}
+    ${i("Channel funding tx",`<a data-focus-key="explorer-tx" href="https://pudge.explorer.nervos.org/transaction/${e}" target="_blank" rel="noreferrer">${e} (explorer)</a>`)}
     ${i("Channel ready after",`${m(t.fundingConfirmMs)}${t.fundingReadyAt?` (ready at ${g(Date.parse(t.fundingReadyAt))})`:""}`)}
     ${t.evidence.startBalancesCkb?i("Wallets at start",`parent ${t.evidence.startBalancesCkb.parent} CKB · registrar ${t.evidence.startBalancesCkb.registrar} CKB`):""}
     ${d===""?"":i("Funding states",d)}
