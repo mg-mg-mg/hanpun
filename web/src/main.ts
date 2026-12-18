@@ -167,7 +167,7 @@ function evidence() {
 function aside() {
   if (tab === "Evidence") return `<section class="compare scope">
     <div><h3>What is real</h3><p>Fiber testnet channel</p><p>Hold invoice</p><p>Held payment</p><p>Settle / cancel</p><p>Channel and payment IDs</p></div>
-    <div><h3>What is mocked</h3><p>KRW ↔ RUSD conversion</p><p>University ERP integration</p><p>Email/SMS delivery</p><p>Mainnet availability</p></div></section>
+    <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University ERP integration</p><p>Email/SMS delivery</p><p>Mainnet availability</p></div></section>
     <p>Live mode requires the local harness.</p>`;
   const current = ["pending", "posting", "locked", "waiting", "paid"].indexOf(phase);
   const settleRun = trace.evidence.scenarios[0];
