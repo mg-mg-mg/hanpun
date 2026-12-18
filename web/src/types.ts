@@ -24,6 +24,9 @@ export interface ScenarioRun {
   outcomeMs: number;
   offeredTlcBefore?: string;
   offeredTlcHeld?: string;
+  offeredTlcAfter?: string;
+  payerLocalBefore?: string;
+  payerLocalAfter?: string;
 }
 
 export interface Evidence {
@@ -37,6 +40,7 @@ export interface Evidence {
   invoiceExpirySec?: number;
   invoiceIssuedAt?: string;
   startBalancesCkb?: { parent: number; registrar: number };
+  peerId?: string;
   scenarios: ScenarioRun[];
   studentRecordFixture?: { records: string[]; note: string };
 }

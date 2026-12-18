@@ -195,27 +195,38 @@ function evidence() {
 function aside() {
   if (tab === "Evidence") return `<section class="compare scope">
     <div><h3>What is real</h3><p>Fiber testnet channel</p><p>Hold invoice</p><p>Held payment</p><p>Settle / cancel</p><p>Channel and payment IDs</p></div>
-    <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University ERP integration</p><p>Email/SMS delivery</p><p>Mainnet availability</p></div></section>
+    <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University ERP integration</p><p>Email/SMS delivery (not sent)</p><p>Mainnet availability</p></div></section>
     <p>Live mode requires the local harness.</p>`;
   const current = ["pending", "posting", "locked", "waiting", "paid"].indexOf(phase);
+  const expiredWaiting = expiredNow() && (phase === "pending" || phase === "waiting");
   const settleRun = trace.evidence.scenarios[0];
+  const mismatchRun = trace.evidence.scenarios[1];
   const lockedLabel = `${seconds(settleRun?.lockMs ?? elapsed("locked"))} after payment`;
   const settledLabel = `${seconds(settleRun?.outcomeMs ?? 0)} after confirm`;
   function stage(index: number, glyph: keyof typeof paths, title: string, detail: string, note?: string) {
-    const done = current > index || current === 4;
-    return `<li class="${done ? "done" : index === current ? "active" : ""}">
+    const stopped = expiredWaiting ? 2 : current;
+    const done = !expiredWaiting && (stopped > index || stopped === 4);
+    return `<li class="${done ? "done" : !expiredWaiting && index === stopped ? "active" : ""}">
       <span>${icon(done ? "check" : glyph)}</span>
       <div><strong>${title}</strong><p>${detail}</p></div>
       ${note === undefined ? "" : `<b>${note}</b>`}
     </li>`;
   }
+  const refunded = refunds.size > 0;
+  const refundTimeline = (secondShown || refunded) && mismatchRun !== undefined ? `<section class="body"><h2>Refund timeline <small>second payment</small></h2><ol>
+    <li class="done"><span>${icon("check")}</span><div><strong>Invoice issued</strong><p>${escapeText(trace.term + " · " + mismatchRun.studentId)}</p></div></li>
+    <li class="done"><span>${icon("check")}</span><div><strong>Fiber payment</strong><p>Payment submitted</p></div></li>
+    <li class="done"><span>${icon("check")}</span><div><strong>Funds locked</strong><p>Received by the university</p></div><b>${seconds(mismatchRun.lockMs)} after payment</b></li>
+    <li class="done"><span>${icon("check")}</span><div><strong>Registrar review</strong><p>ID mismatch — not in record fixture</p></div></li>
+    <li class="${refunded ? "done" : "active"}"><span>${icon(refunded ? "check" : "shield")}</span><div><strong>${refunded ? "Hold cancelled — funds returned" : "Refund pending"}</strong><p>${refunded ? `Cancelled in ${seconds(mismatchRun.outcomeMs)}; held TLC back to baseline ${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call` : "Registrar can refund the held payment"}</p></div>${refunded ? `<b>shortfall ${escapeText((BigInt(mismatchRun.payerLocalBefore ?? "0") - BigInt(mismatchRun.payerLocalAfter ?? "0")).toString())} shannon</b>` : ""}</li>
+    </ol></section>` : "";
   return `<section class="body"><h2>Payment timeline <small>replay pacing</small></h2><ol>
     ${stage(0, "Evidence", "Invoice issued", escapeText(trace.term + " · " + invoice.studentId))}
     ${stage(1, "send", current === 1 ? "Posting" : "Fiber payment", current === 0 ? "Ready to send" : "Payment submitted")}
     ${stage(2, "lock", "Funds locked", current >= 2 ? "Received by the university" : "Held until ID verification", current >= 2 ? lockedLabel : undefined)}
-    ${stage(3, "Collect", "Registrar review", current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
-    ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
-    </ol></section>
+    ${stage(3, "Collect", "Registrar review", expiredWaiting ? "Window expired — no registrar action accepted" : current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
+    ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", expiredWaiting ? "Closed — invoice expired" : current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
+    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the hold invoice cannot be settled and registrar actions are closed (expiry is not exercised in the recorded run).</p>` : ""}</section>${refundTimeline}
     <section class="body network"><h2>${icon("network")}Fiber network</h2>
     <dl>${row("Network", "CKB Testnet")}${row("Channel ID", `<code>${short(trace.channelId)}</code>`)}</dl>
     <button data-tab="Evidence" data-focus-key="goto-evidence">View evidence ${icon("arrow")}</button></section>`;

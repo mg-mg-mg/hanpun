@@ -3,7 +3,7 @@
 import { Window } from "happy-dom";
 import { readFileSync } from "node:fs";
 
-type TraceShape = { channelId: string; fundingConfirmMs: number; evidence: { offeredTlcClearedMs: number } };
+type TraceShape = { channelId: string; fundingConfirmMs: number; evidence: { offeredTlcClearedMs: number; scenarios: { lockMs: number }[] } };
 const traceJson = JSON.parse(readFileSync(new URL("../trace.json", import.meta.url), "utf8")) as TraceShape;
 const html = readFileSync(new URL("../web/dist/hanpun.html", import.meta.url), "utf8");
 const win = new Window({ url: "https://hanpun.local/" });
@@ -65,6 +65,9 @@ check("Receipt shows Registration confirmed and payment hash", text().includes("
 await click("Collect");
 await click("Refund");
 check("Refund cancels the mismatched payment", text().includes("Cancelled") && text().includes("Full amount returned"));
+check("Refund timeline shows the mismatch payment and exact shortfall", text().includes("Refund timeline") && text().includes("Hold cancelled — funds returned") && text().includes("shortfall 0 shannon"));
+const mismatchLock = traceJson.evidence.scenarios[1]?.lockMs ?? 0;
+check("Refund timeline shows recorded timings", text().includes(`${mismatchLock / 1000} s after payment`) && text().includes(`${traceJson.evidence.offeredTlcClearedMs / 1000} s`));
 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));

@@ -63,7 +63,7 @@ async function cards(): Promise<void> {
       dt(join(FRAMES, "qsrc.txt"), 26, "0x596e70", "100", 1000, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, "problem.png"),
   ]);
-  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 13:10–13:11 KST (docs/video/run.log)");
+  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 13:30–13:31 KST (docs/video/run.log)");
   await writeFile(join(FRAMES, "term.txt"), await readFile(join(ROOT, "run.log"), "utf8"));
   await sh([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0d1514:s=1920x1080",
@@ -117,13 +117,14 @@ async function dur(file: string): Promise<number> {
 async function main(): Promise<void> {
   await cards();
   const shots: [string, string, string][] = [
-    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 13:11 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
-    ["pay-locked.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.714 s after payment"],
+    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 13:31 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
+    ["pay-locked.png", "locked.png", "After pressing Pay with Fiber — held payment (Received); timeline shows 0.732 s after payment"],
     ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record fixture; Confirm registration"],
-    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.703 s after the confirm call), Fiber invoice amount"],
+    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.704 s after the confirm call), Fiber invoice amount"],
     ["registrar-mismatch.png", "mismatch.png", "Collect tab — the recorded second payment arrived: Student ID 20261324, ID mismatch; Refund available"],
     ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row; held funds released in 0.703 s, shortfall 0 shannon"],
-    ["evidence.png", "evidence.png", "Evidence tab — channel ID, full funding outpoint, funding states, measured latencies, RPC log, real vs mocked"],
+    ["evidence.png", "evidence.png", "Evidence tab (top) — channel ID, full funding outpoint, funding states, measured latencies, real vs mocked"],
+    ["evidence-rpc.png", "evidence-rpc.png", "Evidence tab (scrolled) — RPC calls tagged parent/registrar with latency, hold invoice hashes"],
   ];
   for (const [shot, out, caption] of shots) {
     if (!existsSync(join(SHOTS, shot))) throw new Error("missing screenshot " + shot);
@@ -140,6 +141,7 @@ async function main(): Promise<void> {
     ["07b-refunded", join(FRAMES, "refunded.png"), null, 3.5],
     ["08-terminal", join(FRAMES, "terminal.png"), join(ROOT, "n8.mp3"), null],
     ["09-evidence", join(FRAMES, "evidence.png"), join(ROOT, "n9.mp3"), null],
+    ["09b-evidence-rpc", join(FRAMES, "evidence-rpc.png"), null, 4.0],
     ["10-end", join(FRAMES, "end.png"), join(ROOT, "n10.mp3"), null],
   ];
   const lines: string[] = [];

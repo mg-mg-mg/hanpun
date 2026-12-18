@@ -1,12 +1,12 @@
-parent node 026922cab7e2db24d3dbe0a71b7995d446e7aca164a77a2cee5d71bc6d91b32744
-registrar node 034dfbcbec79557b40a4d28aea9dbdc1f1f2d6c3f79a4792e89a100c39a1622111
-parent wallet 10000 CKB · registrar wallet 10000 CKB
-2026-12-18T04:10:56.860Z channel NegotiatingFunding
-2026-12-18T04:10:59.866Z channel CollaboratingFundingTx
-2026-12-18T04:11:05.871Z channel AwaitingTxSignatures
-2026-12-18T04:11:56.940Z channel ChannelReady
-channel ready in 60092 ms
-20261234 settle lock 714 ms outcome 703 ms
+parent node 03c78acbe05f1644fd5ad727cd5596d6e0014532c09581370176f1355f3d213ba4
+registrar node 025a716c53b74bd41fea5e10ec5151918a4b0727b18803869fbc7adfd08cd32d5c
+parent wallet 9499 CKB · registrar wallet 9899 CKB
+2026-12-18T04:30:12.214Z channel NegotiatingFunding
+2026-12-18T04:30:15.220Z channel CollaboratingFundingTx
+2026-12-18T04:30:18.222Z channel AwaitingTxSignatures
+2026-12-18T04:31:03.320Z channel ChannelReady
+channel ready in 51119 ms
+20261234 settle lock 732 ms outcome 704 ms
 20261324 cancel lock 705 ms outcome 1 ms
 trace written trace.json
-lock 714 ms · settle 703 ms · cancel→TLC cleared 703 ms
+lock 732 ms · settle 704 ms · cancel→TLC cleared 703 ms

@@ -64,7 +64,7 @@
 | 기능 완성도 | 15 | 4절 상태 기계 전체(Invoice→Locked→Settled/Cancelled) 구현, 하네스 `scenario.ts`로 실제 테스트넷 왕복 2건(정산·취소) 실행 |
 | 사용자 흐름·경험 | 15 | 5절 학부모 화면(Pay)·수납 담당자 화면(Collect) 2개 흐름, 각 3단계 이내 |
 | Fiber·CKB 연관성 | 15 | 6절 RPC 매핑 표(`open_channel`·`new_invoice`·`send_payment`·`settle_invoice`·`cancel_invoice`)와 실제 채널 funding outpoint |
-| 기술 건전성 | 10 | 8절 실측 로그(채널 60.1초, 잠금 0.714초), 타입드 RPC 클라이언트, 실패 경로(만료·불일치) 처리 |
+| 기술 건전성 | 10 | 8절 실측 로그(채널 51.1초, 잠금 0.732초), 타입드 RPC 클라이언트, 실패 경로(만료·불일치) 처리 |
 | 사용 편의 | 10 | 청구서 1장·버튼 1개, 금액·납기·학번 즉시 확인, 영어 기본 + 한국어 병기 |
 | 시장성 | 15 | 3절 D-2 236,884명·세계은행 5.47%·7% 예치 관행 |
 | 문서 품질 | 10 | README·SUBMISSION·DEMO_SCRIPT·spec, 실제/목업 구분 표 |
@@ -111,7 +111,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | Expired | "납기 안에 확인되지 않아 자동 소멸" | 만료 시 정산 불가(프로토콜 규칙) | hold invoice 문서 · 기록 실행에서는 만료를 돌려보이지 않음(호스팅 UI는 기한 경과 시 확정·환불을 닫고 이 문구를 보여 준다) |
 
 ### 4.3 두 갈래 시나리오 (시연 대상)
-1. **정상 확정**: 청구서 발행 → 학부모 결제(정확액) → Received → 수납 담당자 학번 대조 → settle → Paid. *실측: 채널 준비 후 결제~잠금 0.714초, 확정 0.703초.*
+1. **정상 확정**: 청구서 발행 → 학부모 결제(정확액) → Received → 수납 담당자 학번 대조 → settle → Paid. *실측: 채널 준비 후 결제~잠금 0.732초, 확정 0.704초.*
 2. **불일치 환불**: 다른 학번으로 결제 → 담당자가 불일치 확인 → cancel → Cancelled, 자금은 학부모 채널로 복귀. 기존 "1회 입금 제한·3~7일 입금 확인·수동 환불"을 대체.
 
 ## 5. 화면 (호스팅 인터페이스)
@@ -129,8 +129,8 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 
 | 단계 | RPC | 파라미터(실측) | 결과(실측) |
 |---|---|---|---|
-| 피어 연결 | `connect_peer` | `{address: "/ip4/127.0.0.1/tcp/8238/p2p/QmY1tg…", save:true}` | peers 1 |
-| 채널 개통 | `open_channel` | `{pubkey: 034dfb…, funding_amount:"0xba43b7400"(500 CKB), public:false}` | temp id → `ChannelReady` 60.1초 |
+| 피어 연결 | `connect_peer` | `{address: "/ip4/127.0.0.1/tcp/8238/p2p/QmS1SG6fpi52NScRXVRHCE8qWBJZo82DHNqCRYKjRmzWk8", save:true}` | ok (`evidence.peerId`) |
+| 채널 개통 | `open_channel` | `{pubkey: 025a71…, funding_amount:"0xba43b7400"(500 CKB), public:false}` | temp id → `ChannelReady` 51.1초 |
 | 청구서 발행 | `new_invoice` | `{amount:"0x5f5e100", currency:"Fibt", payment_hash, hash_algorithm:"sha256", expiry:"0xe10"}` | invoice address `fibt1…` |
 | 결제 | `send_payment` | `{invoice}` | status Created → 청구서 Received 0.7초 |
 | 확정 | `settle_invoice` | `{payment_hash, payment_preimage}` | Paid |
@@ -141,7 +141,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 ## 7. 설계 게이트 4종
 
 1. **평가 환경**: 심사위원은 ①호스팅 페이지(브라우저) ②영상 ③`bun run scenario`(리눅스/맥, fnn 바이너리 자동 다운로드, 테스트넷)로 확인. 계정·유료 API 불필요. faucet 주소는 저장소에 공개하지 않는다.
-2. **데모 영상(2:56, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.714초) → 1:12 Collect 학번 대조 → 1:31 영수증(확정 0.703초) → 1:35 두 번째 결제 도착·불일치 → 1:52 환불 결과(0.703초) → 1:56 터미널 실행 로그(`docs/video/run.log`) → 2:18 Evidence 탭 → 2:43 엔드 카드.
+2. **데모 영상(2:56, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.732초) → 1:12 Collect 학번 대조 → 1:31 영수증(확정 0.704초) → 1:35 두 번째 결제 도착·불일치 → 1:52 환불 결과(0.703초) → 1:56 터미널 실행 로그(`docs/video/run.log`) → 2:18 Evidence 탭 → 2:43 엔드 카드.
 3. **작업 손 소요**: CKBoost 지갑 연결·등록·제출 25분, 영상 검수 10분 → 35분(90분 예산 내).
 4. **규정 체크리스트**: 신규 프로젝트(신규 작성) · 호스팅 UI + 영상 · 코드 비공개 가능하나 심사위원 제공(소스 zip) · 실제/목업 표기(5절 Evidence 화면·README 표) · AI 비용 청구는 실제 지출 증빙이 있을 때만 · 최종 제출은 CKBoost 경유(대표 직접).
 
@@ -150,13 +150,13 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | 항목 | 값 | 증거 |
 |---|---|---|
 | 노드 | fnn v0.11.0-rc2 (b6f722f), testnet, 새 지갑 2개 | `trace.json` |
-| 학부모 노드 CKB | 10,000 CKB (faucet claim `0xb0c9447f…2ce43819`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
-| 대학 노드 CKB | 10,000 CKB (faucet claim `0x65ab2400…be9ddbe4`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
-| 채널 | `0x78f3bbe9763097d33e8cf9a7c6e135bd520f670a40bd2bb4fd31a6d2dd4b37fc` | `list_channels` |
-| funding outpoint | `0xa3de1324eb58921cb32e4dd6ac554a4751b6ed75e07d1da172b856c10ed6a67500000000` | `channel_outpoint` |
-| 개통 시간 | 60.1초 (Negotiating@7ms → CollaboratingFundingTx@3.013s → AwaitingTxSignatures@9.018s → ChannelReady@60.087s) | `evidence.channelStates` |
-| 잠금 | payment → `Received` **714 ms** | `get_invoice` |
-| 정산 | `settle_invoice` → `Paid` **703 ms** | `get_invoice` |
+| 학부모 노드 CKB | 9,499 CKB at run start (10,000 CKB faucet claim `0x27a9f14d…79810652`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
+| 대학 노드 CKB | 9,899 CKB at run start (10,000 CKB faucet claim `0x186f06d8…f3afab5d`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
+| 채널 | `0xbf51ed698ea117ee979a303e6fc19acf072b22d97e5bc031a740356d7e0cec7f` | `list_channels` |
+| funding outpoint | `0xe72712adcdf693dfb7124b6f5c352c09b4894e29a436172a68690da054f5a0fb00000000` | `channel_outpoint` |
+| 개통 시간 | 51.1초 (Negotiating@5ms → CollaboratingFundingTx@3.011s → AwaitingTxSignatures@6.013s → ChannelReady@51.111s; 터미널의 호출~ready 타임스탬프 차이 51,119ms, 8ms 차이는 별도 시계 읽기) | `evidence.channelStates` |
+| 잠금 | payment → `Received` **732 ms** | `get_invoice` |
+| 정산 | `settle_invoice` → `Paid` **704 ms** | `get_invoice` |
 | 환불 | `cancel_invoice` → `Cancelled` **1 ms**, 미결 TLC 해소 **703 ms**, 잔액 차액 0 shannon | `list_channels` |
 | 청구서 만료 | `expiry` 3,600초 (= 화면의 확인 기한 3,600초) | `new_invoice` 파라미터 · `evidence.invoiceExpirySec` |
 
@@ -169,8 +169,8 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 
 ## 10. 완료 조건
 
-- [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 13:11 KST 실행, exit 0)
-- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 15개 검사 PASS)
+- [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 13:31 KST 실행, exit 0)
+- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 17개 검사 PASS)
 - [x] 실제/목업 표가 README와 Evidence 화면에 있다.
 - [x] 제출문 8종이 `SUBMISSION.md`에 있다.
 - [x] 2분 56초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.

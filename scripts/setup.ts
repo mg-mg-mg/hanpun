@@ -47,6 +47,8 @@ async function main(): Promise<void> {
   const binary = join(DIR, "fnn");
   const config = join(DIR, "config/testnet/config.yml");
   if (existsSync(binary) && existsSync(config)) {
+    const { arch, os } = target();
+    await verifyHash(binary, `${arch}-${os}`);
     verifyVersion(binary);
     console.log("fnn already present:", binary);
     return;
