@@ -7,10 +7,10 @@
 
 ## 1. 한 줄 정의
 
-**한푼은 해외 학부모가 한국 대학 등록금을 네트워크 자산 기준 정확액(1 CKB = 100,000,000 shannons)으로 테스트넷 Fiber 채널에서 결제하고(결제 제출→보유 0.712초 관측), 수납 담당자가 학번을 대조해 `settle_invoice`로 등록을 확정하는(확정 호출→`Paid` 0.725초 관측) 프로토타입이다. 화면의 KRW 금액(₩4,860,000)은 고정 픽스처이지 원화 정산·은행 연동이 구현된 것이 아니다.**
+**한푼은 해외 학부모가 한국 대학 등록금을 네트워크 자산 기준 정확액(1 CKB = 100,000,000 shannons)으로 테스트넷 Fiber 채널에서 결제하고(결제 제출→보유 0.708초 관측), 수납 담당자가 학번을 대조해 `settle_invoice`로 등록을 확정하는(확정 호출→`Paid` 0.705초 관측) 프로토타입이다. 화면의 KRW 금액(₩4,860,000)은 고정 픽스처이지 원화 정산·은행 연동이 구현된 것이 아니다.**
 
 - 확정 훅: "서울대는 해외 송금에 **고지 금액의 7%를 더 보내라**고 안내하고, **1원이라도 미달하면 미등록**이라고 적는다. 한푼의 목표는 그 7% 예치와 3~7일 입금 확인 절차를 없애는 것이며, 이 프로토타입은 네트워크 자산(1 CKB)에서 정확액·초 단위 잠금/정산을 보인다."
-- 첫 화면 배치: 30초 영상·첫 화면 상단에 **①7% 추가 송금 안내 원문 ②1원 미달 = 미등록 ③3~7일 소요** 세 문장과 함께, 같은 청구서가 **네트워크 자산 결제로 0.712초에 보유 상태 도착**하는 장면을 나란히 둔다.
+- 첫 화면 배치: 30초 영상·첫 화면 상단에 **①7% 추가 송금 안내 원문 ②1원 미달 = 미등록 ③3~7일 소요** 세 문장과 함께, 같은 청구서가 **네트워크 자산 결제로 0.708초에 보유 상태 도착**하는 장면을 나란히 둔다.
 
 ## 2. 아이디어 게이트
 
@@ -18,12 +18,13 @@
 
 | 안 | 유형 | 제목 + 1줄 문제/해결 | 기대 순가치 × 차별화 × 작업 손 | 근거(출처·확인일) |
 |---|---|---|---|---|
-| A | 안전형 | 노쇼 보증금 — 예약 확정 문자에 보증금 링크, 방문 시 정산·노쇼 시 위약금, 취소는 즉시 해제 | 50,750원 × 중 × 60분 | 중기부 노쇼 실태조사 https://www.mss.go.kr/site/smba/ex/bbs/View.do?bcIdx=1064466&cbIdx=86 (확인 2026-12-18) |
-| B | 실데이터형 | **한푼** — 대학이 학번·납기·금액이 박힌 Fiber 청구서를 발행, 학부모 결제로 정확액 도착, 수납 담당자 확인 후 정산/자동 취소 | 50,750원 × 상 × 90분 | 서울대 등록 안내 "고지 금액의 7% 추가"·"1원이라도 미달 시 미등록" https://are.snu.ac.kr/wp-content/uploads/2026/08/붙임1-1-2026-2-재학생-등록금-납부-안내문_국문.pdf (확인 2026-12-18) |
-| C | 실데이터형 | 수취인 청구 해외송금 — 수취인이 청구서 발행, 수취 대리점이 잠금 확인 후 현금 지급 | 50,750원 × 중 × 90분 | 세계은행 RPW Q3 2025 한국 발신 평균 5.47% https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf (확인 2026-12-18) |
-| D | 역발상형 | 양방향 예약 보증 — 손님 보증금과 가게 보증금을 함께 잠가 예약을 계약으로 만든다 | 50,750원 × 중 × 70분 | 공정위 소비자분쟁해결기준 개정(2025-12-18) https://www.ftc.go.kr/www/selectBbsNttView.do?bordCd=3&key=12&nttSn=46837 (확인 2026-12-18) |
-| E | 역발상형 | 보증금 5% 할인 — 보증금을 거는 손님에게 할인, 확실성에 가격을 매긴다 | 50,750원 × 하 × 60분 | 중기부 노쇼 실태조사(보증금 도입 14%) https://www.mss.go.kr/site/smba/ex/bbs/View.do?bcIdx=1064466&cbIdx=86 (확인 2026-12-18) |
+| A | 안전형 | 노쇼 보증금 — 예약 확정 문자에 보증금 링크, 방문 시 정산·노쇼 시 위약금, 취소는 즉시 해제 | —| 중기부 노쇼 실태조사 https://www.mss.go.kr/site/smba/ex/bbs/View.do?bcIdx=1064466&cbIdx=86 (확인 2026-12-18) |
+| B | 실데이터형 | **한푼** — 대학이 학번·납기·금액이 박힌 Fiber 청구서를 발행, 학부모 결제로 정확액(네트워크 자산) 도착, 수납 담당자가 학번을 대조해 `settle_invoice`로 정산하거나 `cancel_invoice`로 환불 | —| 서울대 등록 안내 "고지 금액의 7% 추가"·"1원이라도 미달 시 미등록" https://are.snu.ac.kr/wp-content/uploads/2026/08/붙임1-1-2026-2-재학생-등록금-납부-안내문_국문.pdf (확인 2026-12-18) |
+| C | 실데이터형 | 수취인 청구 해외송금 — 수취인이 청구서 발행, 수취 대리점이 잠금 확인 후 현금 지급 | —| 세계은행 RPW Q3 2025 한국 발신 평균 5.47% https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf (확인 2026-12-18) |
+| D | 역발상형 | 양방향 예약 보증 — 손님 보증금과 가게 보증금을 함께 잠가 예약을 계약으로 만든다 | —| 공정위 소비자분쟁해결기준 개정(2025-12-18) https://www.ftc.go.kr/www/selectBbsNttView.do?bordCd=3&key=12&nttSn=46837 (확인 2026-12-18) |
+| E | 역발상형 | 보증금 5% 할인 — 보증금을 거는 손님에게 할인, 확실성에 가격을 매긴다 | —| 중기부 노쇼 실태조사(보증금 도입 14%) https://www.mss.go.kr/site/smba/ex/bbs/View.do?bcIdx=1064466&cbIdx=86 (확인 2026-12-18) |
 
+- 기대 순가치 열은 근거 있는 계산이 없어 철회했다(모든 후보 `—`).
 - 고른 안: **B 한푼** — ①문제가 대학 공지 원문 문구로 고정된다("7% 추가", "1원 미달 시 미등록", "3~7일") ②Fiber의 hold invoice와 정확액 결제가 문제 해결에 직접 쓰인다 ③시연이 단일 결제 경로라 20시간 안에 실제 테스트넷 결제로 증명할 수 있다.
 - 버린 이유: A·E — 보증금 도입률 14%의 원인과 할인 경제성이 입증되지 않음(독립 심사 지적). C — 수취 대리점의 지급 위험을 프로토콜이 해결하지 못함. D — 양방향 잠금의 귀책 판정·복구가 범위를 넘음.
 - 미도출: 없음.
@@ -49,12 +50,12 @@
 
 - 3차 B안(한푼의 전신) 점수: **참신성 22 · 적합성 24 · 훅 19 · 실현성 17 = 82**.
 - **게이트 미통과 사실을 그대로 기록한다.** 독립 심사가 지적한 B안 감점 사유는 ①"잠금 = 납기 인정"이라는 전제 미입증 ②핵심 효용(정확액)이 목업에 의존 ③D-2 236,884명 외 대학 도입 의향 근거 없음이었다.
-- 이 스펙은 ①을 **설계에서 제거**했다(잠금은 납기 인정이 아니라 *수납 담당자의 대조·확정* 절차이며, 정상 경로는 담당자가 `Confirm`(`settle_invoice`)을 호출한 뒤 `Paid`가 되는 흐름이다). ②는 이번 구현에서 **실제 테스트넷 결제 두 건(정산 1·취소 1)**으로 증명한다(2026-12-18 13:50 KST 최종 실행, 8절). ③은 연세대의 Flywire 도입(2026-2학기)으로 대학이 제3자 수납 채널을 받아들이는 사실만 인용하고, 도입 의향은 주장하지 않는다.
+- 이 스펙은 ①을 **설계에서 제거**했다(잠금은 납기 인정이 아니라 *수납 담당자의 대조·확정* 절차이며, 정상 경로는 담당자가 `Confirm`(`settle_invoice`)을 호출한 뒤 `Paid`가 되는 흐름이다). ②는 이번 구현에서 **실제 테스트넷 결제 두 건(정산 1·취소 1)**으로 증명한다(2026-12-18 14:19 KST 최종 실행, 8절). ③은 연세대의 Flywire 도입(2026-2학기)으로 대학이 제3자 수납 채널을 받아들이는 사실만 인용하고, 도입 의향은 주장하지 않는다.
 - **대표 결정(2026-12-18 13:35 KST, 카드 응답 a)**: 게이트 미달을 기록한 채 B안으로 진행.
 
 ### 2.4 30초 훅 (구현 전 확정)
 
-- 확정 훅: "서울대는 해외 송금에 고지 금액의 7%를 더 보내라고 안내하고, 1원이라도 미달하면 미등록이라고 적는다. 한푼은 그 7%도, 3~7일도 필요 없다."
+- 확정 훅: "서울대는 해외 송금에 고지 금액의 7%를 더 보내라고 안내하고, 1원이라도 미달하면 미등록이라고 적는다. 한푼의 목표는 그 7% 예치와 3~7일 입금 확인을 없애는 것이며, 이 프로토타입은 네트워크 자산(1 CKB)에서 정확액과 초 단위 잠금/정산을 보인다."
 - 첫 화면 배치: 첫 화면 상단에 ①7% 추가 송금 안내 원문 ②1원 미달 = 미등록 ③3~7일 소요 세 문장과, 같은 청구서가 초 단위로 정확액 도착하는 장면을 나란히 둔다(첫 15초 안에 보이게).
 
 ### 2.5 배점 대응표 (공고 9개 심사 축)
@@ -64,7 +65,7 @@
 | 기능 완성도 | 15 | 4절 상태 기계 전체(Invoice→Locked→Settled/Cancelled) 구현, 하네스 `scenario.ts`로 실제 테스트넷 왕복 2건(정산·취소) 실행 |
 | 사용자 흐름·경험 | 15 | 5절 학부모 화면(Pay)·수납 담당자 화면(Collect) 2개 흐름, 각 3단계 이내 |
 | Fiber·CKB 연관성 | 15 | 6절 RPC 매핑 표(`open_channel`·`new_invoice`·`send_payment`·`settle_invoice`·`cancel_invoice`)와 실제 채널 funding outpoint |
-| 기술 건전성 | 10 | 8절 실측 로그(채널 96.1초, 잠금 0.712초), 타입드 RPC 클라이언트, 실패 경로(만료·불일치) 처리 |
+| 기술 건전성 | 10 | 8절 실측 로그(채널 60.1초, 잠금 0.708초), 타입드 RPC 클라이언트, 실패 경로(만료·불일치) 처리 |
 | 사용 편의 | 10 | 청구서 1장·버튼 1개, 금액·납기·학번 즉시 확인, 영어 기본 + 한국어 병기 |
 | 시장성 | 15 | 3절 D-2 236,884명·세계은행 5.47%·7% 예치 관행 |
 | 문서 품질 | 10 | README·SUBMISSION·DEMO_SCRIPT·spec, 실제/목업 구분 표 |
@@ -108,10 +109,10 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | Received | "결제가 도착했고, 학교 확인을 기다려요" | `send_payment` 후 청구서 상태 | 실측 0.7초 |
 | Paid | "등록 확정. 학교가 금액을 받았어요" | `settle_invoice`(preimage 공개) | 실측 |
 | Cancelled | "확인되지 않아 전액 반환했어요" | `cancel_invoice` | 기록 실행에서 검증(환불 차액 0 shannon) |
-| Expired | "납기 안에 확인되지 않아 자동 소멸" | 만료 시 정산 불가(프로토콜 규칙) | hold invoice 문서 · 기록 실행에서는 만료를 돌려보이지 않음(호스팅 UI는 기한 경과 시 확정·환불을 닫고 이 문구를 보여 준다) |
+| Expired | "납기 안에 확인되지 않아 정산 불가" | 만료 시 정산 불가(프로토콜 규칙) | hold invoice 문서 · 기록 실행에서는 만료를 돌려보이지 않음(호스팅 UI는 청구서별 기한 경과 시 확정·환불을 닫고 이 문구를 보여 준다) |
 
 ### 4.3 두 갈래 시나리오 (시연 대상)
-1. **정상 확정**: 청구서 발행 → 학부모 결제(정확액) → Received → 수납 담당자 학번 대조 → 담당자 `settle_invoice` → Paid. *실측: 채널 준비 후 결제~보유 0.712초, 확정 호출~`Paid` 0.725초(수납 담당자의 검토 시간은 포함하지 않음).*
+1. **정상 확정**: 청구서 발행 → 학부모 결제(정확액) → Received → 수납 담당자 학번 대조 → 담당자 `settle_invoice` → Paid. *실측: 채널 준비 후 결제~보유 0.708초, 확정 호출~`Paid` 0.705초(수납 담당자의 검토 시간은 포함하지 않음).*
 2. **불일치 환불**: 다른 학번으로 결제 → 담당자가 불일치 확인 → `cancel_invoice` → Cancelled, 자금은 학부모 채널로 복귀. 기존 3~7일 입금 확인 절차를 거치지 않고 반환되며(기존 금융권 환불 소요 시간은 측정하지 않음), "1회 입금 제한" 같은 가상계좌 제약도 두지 않는다.
 
 ## 5. 화면 (호스팅 인터페이스)
@@ -129,8 +130,8 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 
 | 단계 | RPC | 파라미터(실측) | 결과(실측) |
 |---|---|---|---|
-| 피어 연결 | `connect_peer` | `{address: "/ip4/127.0.0.1/tcp/8238/p2p/QmW8FMvia5iVxm9aXemyFzVSUSpaCqh4zqcnpiRdVJHAf2", save:true}` | ok (`evidence.peerId`) |
-| 채널 개통 | `open_channel` | `{pubkey: 039764…, funding_amount:"0xba43b7400"(500 CKB), public:false}` | temp id → `ChannelReady` 96.1초 |
+| 피어 연결 | `connect_peer` | `{address: "/ip4/127.0.0.1/tcp/8238/p2p/QmPhK3bHgSs1sM4Xvrs6s8S4ybrX3wg22wwPQFxRiJ7gLX", save:true}` | ok (`evidence.peerId`) |
+| 채널 개통 | `open_channel` | `{pubkey: 02470e…, funding_amount:"0xba43b7400"(500 CKB), public:false}` | temp id → `ChannelReady` 60.1초 |
 | 청구서 발행 | `new_invoice` | `{amount:"0x5f5e100", currency:"Fibt", payment_hash, hash_algorithm:"sha256", expiry:"0xe10"}` | invoice address `fibt1…` |
 | 결제 | `send_payment` | `{invoice}` | status Created → 청구서 Received 0.7초 |
 | 확정 | `settle_invoice` | `{payment_hash, payment_preimage}` | Paid |
@@ -142,7 +143,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 ## 7. 설계 게이트 4종
 
 1. **평가 환경**: 심사위원은 ①호스팅 페이지(브라우저) ②영상 ③`bun run scenario`(리눅스/맥, fnn 바이너리 자동 다운로드, 테스트넷)로 확인. 계정·유료 API 불필요. faucet 주소는 저장소에 공개하지 않는다.
-2. **데모 영상(2:57, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.712초) → 1:12 Collect 학번 대조 → 1:31 영수증(확정 0.725초) → 1:35 두 번째 결제 도착·불일치와 환불 타임라인 → 1:50 환불 결과(0.707초) → 1:54 터미널 실행 로그(`docs/video/run.log`) → 2:16 Evidence 탭 상단 → 2:41 Evidence RPC 호출(스크롤) → 2:45 엔드 카드.
+2. **데모 영상(2:57, 실제 배포본·`DEMO_SCRIPT.md`와 동일)**: 0:00 타이틀 → 0:14 문제 카드(SNU·국민대·이화여대 원문) → 0:41 Pay 청구서 → 0:58 결제·잠금(0.708초) → 1:12 Collect 학번 대조 → 1:31 영수증(확정 0.705초) → 1:35 두 번째 결제 도착·불일치와 환불 타임라인 → 1:50 환불 결과(0.703초) → 1:54 터미널 실행 로그(`docs/video/run.log`) → 2:16 Evidence 탭 상단 → 2:41 Evidence RPC 호출(스크롤) → 2:45 엔드 카드.
 3. **작업 손 소요**: CKBoost 지갑 연결·등록·제출 25분, 영상 검수 10분 → 35분(90분 예산 내).
 4. **규정 체크리스트**: 신규 프로젝트(신규 작성) · 호스팅 UI + 영상 · 코드 비공개 가능하나 심사위원 제공(소스 zip) · 실제/목업 표기(5절 Evidence 화면·README 표) · AI 비용 청구는 실제 지출 증빙이 있을 때만 · 최종 제출은 CKBoost 경유(대표 직접).
 
@@ -151,15 +152,15 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | 항목 | 값 | 증거 |
 |---|---|---|
 | 노드 | fnn v0.11.0-rc2 (b6f722f) (`fnn --version`, external — not in trace); testnet, 지갑 2개 | `trace.json` (노드 pubkey·startBalancesCkb) |
-| 피어 ID | `QmW8FMvia5iVxm9aXemyFzVSUSpaCqh4zqcnpiRdVJHAf2` | `evidence.peerId` |
-| 학부모 노드 CKB | 10,000 CKB (faucet claim `0x44cc1768…87c12364`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
-| 대학 노드 CKB | 10,000 CKB (faucet claim `0xcd2e1650…cc5d99e5`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
-| 채널 | `0x6d7762cc416bb4e1a5ae578a00d1469a377ad89426466e4607e653534fc7edff` | `list_channels` |
-| funding outpoint | `0x1dbb6b53a7ff6ce0f67fd9670fc55de0bd46c4b03d10e18b5fccc399222323a800000000` | `channel_outpoint` |
-| 개통 시간 | 96.1초 (Negotiating@23ms → CollaboratingFundingTx@3.029s → AwaitingTxSignatures@9.037s → ChannelReady@96.123s; 터미널의 호출~ready 타임스탬프 차이 96,127ms, 4ms 차이는 별도 시계 읽기) | `evidence.channelStates` |
-| 잠금 | payment → `Received` **712 ms** | `get_invoice` |
-| 정산 | `settle_invoice` → `Paid` **725 ms** | `get_invoice` |
-| 환불 | `cancel_invoice` → `Cancelled` **4 ms**, 미결 TLC 해소 **707 ms**, 잔액 차액 0 shannon | `list_channels` |
+| 피어 ID | `QmPhK3bHgSs1sM4Xvrs6s8S4ybrX3wg22wwPQFxRiJ7gLX` | `evidence.peerId` |
+| 학부모 노드 CKB | 9,499 CKB at run start (10,000 CKB faucet claim `0x44cc1768…87c12364`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
+| 대학 노드 CKB | 9,899 CKB at run start (10,000 CKB faucet claim `0xcd2e1650…cc5d99e5`) | faucet (Pudge explorer) · start balance in `evidence.startBalancesCkb` |
+| 채널 | `0xf0a4e2dc33dca0be2752c08b87fa280d2a4909c99064f5cf229f78fb209e00dd` | `list_channels` |
+| funding outpoint | `0x2ca187383510f1110f492c8d0519f80305dc261fbcb7b92e7de48da615f9002200000000` | `channel_outpoint` |
+| 개통 시간 | 60.1초 (Negotiating@8ms → CollaboratingFundingTx@3.012s → AwaitingTxSignatures@9.017s → ChannelReady@60.074s; 터미널의 호출~ready 타임스탬프 차이 60,079ms, 5ms 차이는 별도 시계 읽기) | `evidence.channelStates` |
+| 잠금 | payment → `Received` **708 ms** | `get_invoice` |
+| 정산 | `settle_invoice` → `Paid` **705 ms** | `get_invoice` |
+| 환불 | `cancel_invoice` → `Cancelled` **1 ms**, 미결 TLC 해소 **703 ms**, 잔액 차액 0 shannon | `list_channels` |
 | 청구서 만료 | 청구서마다 `expiry` 3,600초(화면에는 첫 청구서의 확인 기한을 표시; 두 번째 청구서 만료는 기록 실행에서 시험하지 않음) | `new_invoice` 파라미터 · `evidence.invoiceExpirySec` · `evidence.scenarios[i].invoiceDeadlineIso` |
 
 ## 9. 로드맵
@@ -171,8 +172,8 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 
 ## 10. 완료 조건
 
-- [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 13:50 KST 실행, exit 0)
-- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 21개 검사 PASS)
+- [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 14:19 KST 실행, exit 0)
+- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 23개 검사 PASS)
 - [x] 실제/목업 표가 README와 Evidence 화면에 있다.
 - [x] 제출문 8종이 `SUBMISSION.md`에 있다.
 - [x] 2분 57초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.

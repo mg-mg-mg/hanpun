@@ -75,6 +75,22 @@ function due() {
 }
 type StatusState = "pending" | Phase | "expired";
 const expiredNow = () => expiredOf(0);
+let lastExpirySig = "";
+const stateLabel = (state: StatusState): string => ({ pending: "pending", posting: "posting", locked: "locked", waiting: "received", paid: "paid", cancelled: "cancelled", expired: "expired" })[state];
+/** Collect 화면에 실제로 보이는 결제와 그 상태(만료는 청구서별 기한 기준). */
+function collectVisible(): { p: Payment; index: number; state: StatusState }[] {
+  const inTransit = phase === "posting" || phase === "locked";
+  if (inTransit || phase === "pending") return [];
+  const showMismatch = secondShown || refunds.size > 0;
+  return trace.payments
+    .map((p, index) => ({ p, index }))
+    .filter(({ p, index }) => index === 0 || showMismatch || refunds.has(p))
+    .map(({ p, index }) => {
+      const base: StatusState = p.studentIdMatch ? phase : refunds.has(p) ? "cancelled" : "waiting";
+      const state: StatusState = base === "waiting" && now() >= deadlineOf(index) ? "expired" : base;
+      return { p, index, state };
+    });
+}
 function status(state: StatusState) {
   const [tone, label] = {
     pending: ["amber", "Pending"], posting: ["amber", "Posting"],
@@ -136,9 +152,9 @@ function collect() {
   const inTransit = phase === "posting" || phase === "locked";
   // 기록된 실행 순서(첫 결제 확정 → 두 번째 결제 도착)와 화면을 맞춘다.
   const showMismatch = secondShown || refunds.size > 0;
-  const visible = inTransit || phase === "pending"
-    ? []
-    : trace.payments.filter((p, index) => index === 0 || showMismatch || refunds.has(p));
+  const states = collectVisible();
+  const visible = states.map((item) => item.p);
+  const visibleState = new Map(states.map((item) => [item.p, item.state]));
   const matches = visible.filter(p => p.studentIdMatch).length;
   let body: string;
   if (phase === "pending") {
@@ -150,9 +166,8 @@ function collect() {
       const index = trace.payments.indexOf(p);
       const match = p.studentIdMatch;
       const rowDeadline = deadlineOf(index);
-      const rowExpired = now() >= rowDeadline;
       const base: StatusState = match ? phase : refunds.has(p) ? "cancelled" : "waiting";
-      const state: StatusState = base === "waiting" && rowExpired ? "expired" : base;
+      const state: StatusState = visibleState.get(p) ?? base;
       return `<article><div class="split"><strong>Student ID ${escapeText(p.studentId)}</strong>${status(state)}</div>
         <dl>${row("Amount", money(p))}${row("Fiber amount", `${invoiceCkb} CKB`)}${row("Arrival", time(Date.parse(p.arrivedIso)))}${row("Confirm by", time(rowDeadline))}</dl>
         <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched (test record fixture)" : "ID mismatch (not in registrar's record fixture)"}</p>
@@ -259,12 +274,21 @@ function render() {
     <span class="badge">Recorded replay · testnet · simulated KRW</span></div>
     <nav>${tabs.map(name => `<button data-tab="${name}" data-focus-key="tab-${name}" aria-pressed="${tab === name}">${icon(name)}${name}</button>`).join("")}</nav>
     </div></header>
-    <main class="wrap"><p class="replay">Recorded testnet replay of the run started ${trace.evidence.invoiceIssuedAt ? time(Date.parse(trace.evidence.invoiceIssuedAt)) : "18 Dec 2026"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
+    <main class="wrap"><p class="replay">Recorded testnet replay${trace.fundingOpenedAt ? ` (channel opened ${time(Date.parse(trace.fundingOpenedAt))}` : " ("}${trace.evidence.invoiceIssuedAt ? `, invoices issued ${time(Date.parse(trace.evidence.invoiceIssuedAt))})` : ")"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
     ${tab === "Pay" ? pay() : tab === "Collect" ? collect() : evidence()}</div>
     <aside>${aside()}</aside></main>
     <footer class="wrap"><p>Hanpun · testnet demo · <a href="https://github.com/mg-mg-mg/hanpun">source on GitHub</a> · <a href="https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371">hackathon brief</a> · see the Evidence tab for what is real and what is mocked.</p></footer>`;
-  const announcePhase = expiredNow() && (phase === "pending" || phase === "waiting") ? "expired" : phase;
-  liveRegion.textContent = `${title} — ${announcePhase}${tab === "Collect" ? ` · ${trace.payments.length} invoice(s)` : ""}`;
+  let liveText: string;
+  if (tab === "Collect") {
+    const states = collectVisible();
+    liveText = states.length === 0 ? "Registrar — no payment arrived" : `Registrar — ${states.map((item) => `Student ${item.p.studentId} ${stateLabel(item.state)}`).join(", ")}`;
+  } else if (tab === "Pay") {
+    liveText = `${title} — ${phase === "paid" ? "paid" : expiredNow() && (phase === "pending" || phase === "waiting") ? "expired" : stateLabel(phase)}`;
+  } else {
+    liveText = "Fiber evidence";
+  }
+  liveRegion.textContent = liveText; 
+  lastExpirySig = `${due()}|${expiredOf(0)}|${expiredOf(1)}|${phase}|${secondShown}|${refunds.size}`;
   if (activeKey !== undefined) {
     const restored = app.querySelector<HTMLElement>(`[data-focus-key="${activeKey}"]`);
     if (restored !== null && !restored.hasAttribute("disabled")) restored.focus({ preventScroll: true });
@@ -302,7 +326,7 @@ app.addEventListener("click", async event => {
 });
 render();
 setInterval(() => {
-  const label = app.querySelector(".due");
-  if (label && label.outerHTML !== due()) render();
-}, 1000);
+  const sig = `${due()}|${expiredOf(0)}|${expiredOf(1)}|${phase}|${secondShown}|${refunds.size}`;
+  if (sig !== lastExpirySig) render();
+}, 500);
 

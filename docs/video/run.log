@@ -1,12 +1,15 @@
-parent node 03a4607f1e6200ca20c86556a6de1684c97486c1d627dbddbceb72d27403e1c0a5
-registrar node 03976484c15369155f46f211062d957530756fabc01ba4de86b523d093ee5df8d2
-parent wallet 10000 CKB · registrar wallet 10000 CKB
-2026-12-18T04:49:06.621Z channel NegotiatingFunding
-2026-12-18T04:49:09.627Z channel CollaboratingFundingTx
-2026-12-18T04:49:15.635Z channel AwaitingTxSignatures
-2026-12-18T04:50:42.721Z channel ChannelReady
-channel ready in 96127 ms
-20261234 settle lock 712 ms outcome 725 ms
-20261324 cancel lock 707 ms outcome 4 ms
+archived /workspace/work/workspace/projects/hanpun/.fnn/nodeA/fiber → /workspace/work/workspace/projects/hanpun/.fnn/nodeA/fiber.bak-1797571108198
+archived /workspace/work/workspace/projects/hanpun/.fnn/nodeB/fiber → /workspace/work/workspace/projects/hanpun/.fnn/nodeB/fiber.bak-1797571108198
+channel state reset — new node identity, wallet keys in ckb/ kept
+parent node 029541817c34ddbcd7ea918317b44f7dd3aa8a7a304bb5a81fa3ffc40d4706e2d7
+registrar node 02470ec8d0273a8697a5bb2995ede8f73460ac20ed1e83232c1943addb5b66bb56
+parent wallet 9499 CKB · registrar wallet 9899 CKB
+2026-12-18T05:18:32.909Z channel NegotiatingFunding
+2026-12-18T05:18:35.913Z channel CollaboratingFundingTx
+2026-12-18T05:18:41.918Z channel AwaitingTxSignatures
+2026-12-18T05:19:32.975Z channel ChannelReady
+channel ready in 60079 ms
+20261234 settle lock 708 ms outcome 705 ms
+20261324 cancel lock 705 ms outcome 1 ms
 trace written trace.json
-lock 712 ms · settle 725 ms · cancel→TLC cleared 707 ms
+lock 708 ms · settle 705 ms · cancel→TLC cleared 703 ms

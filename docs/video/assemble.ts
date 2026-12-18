@@ -63,7 +63,7 @@ async function cards(): Promise<void> {
       dt(join(FRAMES, "qsrc.txt"), 26, "0x596e70", "100", 1000, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, "problem.png"),
   ]);
-  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 13:49–13:50 KST (docs/video/run.log)");
+  await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 14:18–14:19 KST (docs/video/run.log)");
   await writeFile(join(FRAMES, "term.txt"), await readFile(join(ROOT, "run.log"), "utf8"));
   await sh([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0d1514:s=1920x1080",
@@ -117,12 +117,12 @@ async function dur(file: string): Promise<number> {
 async function main(): Promise<void> {
   await cards();
   const shots: [string, string, string][] = [
-    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 13:50 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
-    ["pay-locked.png", "locked.png", "Still frame after pressing Pay with Fiber — held payment (Received); timeline shows 0.712 s after payment (live page animates Pending → Locked → Received)"],
+    ["pay.png", "pay.png", "Hosted page · Pay tab — testnet run recorded 18 Dec 2026, 14:19 KST (₩ amount is a fixed display fixture; Fiber invoice is 1 CKB)"],
+    ["pay-locked.png", "locked.png", "Still frame after pressing Pay with Fiber — held payment (Received); timeline shows 0.708 s after payment (live page animates Pending → Locked → Received)"],
     ["registrar.png", "registrar.png", "Collect tab — 1 payment arrived, Student ID 20261234 matches the record fixture; Confirm registration"],
-    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.725 s after the confirm call), Fiber invoice amount"],
+    ["receipt.png", "receipt.png", "Receipt — Paid; full payment hash, channel ID, ≈ settled time (0.705 s after the confirm call), Fiber invoice amount"],
     ["registrar-mismatch.png", "mismatch.png", "Collect tab — the recorded second payment arrived: Student ID 20261324, ID mismatch; Refund available; Refund timeline (second payment)"],
-    ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row; held funds released in 0.707 s, shortfall 0 shannon; Refund timeline completed"],
+    ["registrar-refunded.png", "refunded.png", "After Refund — Paid row and Cancelled mismatch row; held funds released in 0.703 s, shortfall 0 shannon; Refund timeline completed"],
     ["evidence.png", "evidence.png", "Evidence tab (top) — channel ID, full funding outpoint, funding states, measured latencies, real vs mocked"],
     ["evidence-rpc.png", "evidence-rpc.png", "Evidence tab (scrolled) — RPC calls tagged parent/registrar with latency, hold invoice hashes"],
   ];

@@ -134,6 +134,44 @@ check("Second invoice still offers Refund after first invoice deadline, before i
 refund3?.click();
 await wait(150);
 check("Refund succeeds inside the second invoice window", t3().includes("Cancelled") && t3().includes("Full amount returned"));
+const live3 = win3.document.querySelector("#hanpun-live")?.textContent ?? "";
+check("Live region reports visible payments and refunded state", live3.includes("Student 20261234 paid") && live3.includes("Student 20261324 cancelled"));
+
+// Crossing the second invoice's own deadline must refresh the UI: the stale Refund control disappears.
+const win4 = new Window({ url: "https://hanpun.local/" });
+for (const key of ["document", "window", "location", "navigator", "Event", "MouseEvent", "HTMLElement", "Node", "Element", "CustomEvent", "performance", "requestAnimationFrame", "setTimeout", "clearTimeout", "URL"]) {
+  const value = (win4 as unknown as Record<string, unknown>)[key];
+  if (value !== undefined) g[key] = value;
+}
+win4.document.write(html);
+for (const script of [...win4.document.querySelectorAll("script")]) {
+  const code = script.textContent ?? "";
+  if (code.trim().length === 0) continue;
+  new Function(code)();
+}
+const b4 = (label: string, exact = false) => [...win4.document.querySelectorAll("#app button")].find((b) => exact ? (b.textContent ?? "").trim() === label : (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
+const t4 = () => win4.document.querySelector("#app")?.textContent ?? "";
+await wait(300);
+b4("Pay with Fiber")?.click();
+await wait(2_000);
+b4("Review as registrar")?.click();
+await wait(150);
+b4("Confirm registration", true)?.click();
+await wait(150);
+b4("Collect")?.click();
+await wait(150);
+b4("Record second arrival")?.click();
+await wait(150);
+const startNow4 = win4.performance.now();
+const between4 = (d2 - nowIsoMs) - 300;
+win4.performance.now = () => startNow4 + between4;
+await wait(800);
+const refundAvailable4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") !== undefined;
+const past4 = (d2 - nowIsoMs) + 600;
+win4.performance.now = () => startNow4 + past4;
+await wait(900);
+const refundGone4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") === undefined;
+check("Crossing the second invoice deadline removes the stale Refund control and closes the refund timeline", refundAvailable4 && refundGone4 && t4().includes("Registrar action closed") && t4().includes("Deadline passed"));
 
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));

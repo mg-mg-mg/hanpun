@@ -88,7 +88,7 @@ function summarizeParams(params: unknown[]): string {
   return Object.entries(first as Json)
     .map(([key, value]) => `${key} ${String(value).slice(0, 42)}`)
     .join(", ")
-    .slice(0, 160);
+    .slice(0, 320);
 }
 
 function summarizeResult(result: unknown): string {
@@ -175,6 +175,7 @@ async function startNode(spec: NodeSpec): Promise<Subprocess> {
       const { done, value } = await reader.read();
       if (done) return;
       log.write(decoder.decode(value));
+      await log.flush();
     }
   };
   if (proc.stdout !== undefined && typeof proc.stdout !== "number") void writeAll(proc.stdout as ReadableStream<Uint8Array>);
@@ -337,7 +338,21 @@ async function main(): Promise<void> {
     const actual = decideOutcome(studentId);
     if (actual !== expected) throw new Error(`student-record fixture self-check failed for ${studentId}: got ${actual}, expected ${expected}`);
   }
-  if (process.argv.includes("--reset-channel-state")) {
+  for (const spec of NODES) await prepareConfig(spec);
+  for (const spec of NODES) {
+    await assertPortFree(spec.rpcPort);
+    await assertPortFree(spec.p2pPort);
+  }
+  const resetState = process.argv.includes("--reset-channel-state");
+  const freshChannelFlag = process.argv.includes("--fresh-channel");
+  if (resetState) {
+    if (!freshChannelFlag) throw new Error("--reset-channel-state must be paired with --fresh-channel (it archives channel state so a new channel can be opened)");
+    const fundingFile = join(ROOT, ".fnn/funding.json");
+    if (existsSync(fundingFile) && !process.argv.includes("--force-reset-state")) {
+      throw new Error(
+        ".fnn/funding.json records an existing channel (normally a completed opening) — reset is for interrupted/missing-record state only. Pass --force-reset-state as well if you really want to archive it.",
+      );
+    }
     const stamp = Date.now();
     for (const name of ["nodeA", "nodeB"]) {
       const dir = join(ROOT, ".fnn", name, "fiber");
@@ -348,13 +363,8 @@ async function main(): Promise<void> {
       }
     }
     await rm(join(ROOT, ".fnn/identity.json"), { force: true });
-    await rm(join(ROOT, ".fnn/funding.json"), { force: true });
+    await rm(fundingFile, { force: true });
     console.log("channel state reset — new node identity, wallet keys in ckb/ kept");
-  }
-  for (const spec of NODES) await prepareConfig(spec);
-  for (const spec of NODES) {
-    await assertPortFree(spec.rpcPort);
-    await assertPortFree(spec.p2pPort);
   }
 
   const a = new FiberRpc("http://127.0.0.1:8227", "parent");
