@@ -50,6 +50,11 @@ function holdCleanup(hold: LiveHold): "none" | "cancel" | "skip-paid" | "skip-ca
   if (hold.terminal === "Cancelled") return "skip-cancelled";
   return "cancel";
 }
+/** 검증이 끝난 청구서 추적을 해제한다 — 다음 청구서를 추적할 수 있게 한다. */
+function endHold(hold: LiveHold): void {
+  hold.hash = undefined;
+  hold.terminal = undefined;
+}
 const CKB_RPC = "https://testnet.ckb.dev/rpc";
 const LOCK_CODE_HASH = "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8";
 
@@ -384,6 +389,11 @@ async function main(): Promise<void> {
   if (holdCleanup(holdProbe) !== "skip-cancelled") throw new Error("live-hold self-check failed: a Cancelled terminal state must skip cancel_invoice");
   holdProbe.terminal = "Paid";
   if (holdCleanup(holdProbe) !== "skip-paid") throw new Error("live-hold self-check failed: a Paid terminal state must skip cancel_invoice");
+  // 수명주기 검사: 해제 뒤에는 다음 청구서를 추적할 수 있고, 남은 기록은 cancel 경로를 탄다.
+  endHold(holdProbe);
+  if (holdCleanup(holdProbe) !== "none") throw new Error("live-hold self-check failed: endHold must clear the tracker");
+  beginHold(holdProbe, "0xthird");
+  if (holdCleanup(holdProbe) !== "cancel") throw new Error("live-hold self-check failed: a new hold after endHold must take the cancel path");
   for (const spec of NODES) await prepareConfig(spec);
   for (const spec of NODES) {
     await assertPortFree(spec.rpcPort);
@@ -433,12 +443,14 @@ async function main(): Promise<void> {
   const fundingPath = join(ROOT, ".fnn/funding.json");
   const pendingPaymentPath = join(ROOT, ".fnn/pending-payment.json");
   if (existsSync(pendingPaymentPath)) {
+    let detail = "(unreadable file)";
     try {
       const pending = JSON.parse(await readFile(pendingPaymentPath, "utf8")) as { paymentHash?: string; channelId?: string; studentId?: string };
-      console.log("WARNING: pending payment record from a previous run:", JSON.stringify(pending), "— if get_invoice shows Open or Received, cancel it with cancel_invoice (payment_hash above), then confirm offered TLC is back to baseline before reusing this channel");
+      detail = JSON.stringify(pending);
     } catch {
-      console.log("WARNING: unreadable .fnn/pending-payment.json from a previous run — inspect it before reusing the channel");
+      // 읽을 수 없어도 아래에서 중단한다.
     }
+    throw new Error(`.fnn/pending-payment.json holds an unresolved payment record from a previous run: ${detail} — if get_invoice shows Open or Received, cancel it with cancel_invoice (payment_hash above); otherwise confirm Cancelled/Expired and offered TLC back to baseline, then delete the file before running again`);
   }
   const clearPendingRecord = async (hash: string): Promise<void> => {
     try {
@@ -728,10 +740,6 @@ async function main(): Promise<void> {
         offeredBeforeRegCancel = regOfferedBefore;
       }
       beginHold(liveHold, hash); // 송금 전에 먼저 적는다 — send_payment 응답이 유실되어도 정리 단계가 이 해시를 안다.
-      // 이전 실행의 미해결 기록을 덮어쓰지 않는다 — 먼저 해소하고 파일을 지워야 새 결제를 추적한다.
-      if (existsSync(pendingPaymentPath)) {
-        throw new Error(".fnn/pending-payment.json holds an unresolved payment record — read it, resolve that invoice (cancel_invoice if Open/Received; otherwise confirm Cancelled/Expired and offered TLC back to baseline), then delete the file before starting a new payment");
-      }
       // 프로세스가 강제 종료되어도 해시를 찾을 수 있도록 발급 직후 파일로 남긴다(검증 끝나면 지운다).
       await writeFile(pendingPaymentPath, JSON.stringify({ paymentHash: hash, channelId, studentId: plan.studentId, issuedAt: new Date(invoiceIssuedAtMs).toISOString() }, null, 2));
       const sendStarted = Date.now();
@@ -817,6 +825,9 @@ async function main(): Promise<void> {
           if (Date.now() - settleClearStart > 10_000) throw new Error("held TLC did not return to its baseline after settle_invoice");
           await sleep(700);
         }
+        // 정산 검증까지 끝났다 — 이 청구서의 추적과 대기 기록을 해제해 다음 청구서를 추적할 수 있게 한다.
+        endHold(liveHold);
+        await rm(pendingPaymentPath, { force: true });
       }
     }
 
@@ -861,8 +872,7 @@ async function main(): Promise<void> {
       throw new Error(`registrar balance changed on cancelled payment: ${afterCancelReg.local_balance} vs ${registrarLocalBeforeCancel.toString()}`);
     }
     // 결과 관측·TLC·잔액 검증이 모두 끝났으므로 정리 추적을 해제한다.
-    liveHold.hash = undefined;
-    liveHold.terminal = undefined;
+    endHold(liveHold);
     await rm(pendingPaymentPath, { force: true });
 
     const finalView = await payerChannel(a, channelId);

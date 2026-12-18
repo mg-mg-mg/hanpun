@@ -8,6 +8,10 @@ const VERSION = "v0.11.0-rc2";
 const FNN_SHA256: Record<string, string> = {
   "x86_64-linux": "1e2258c2738b496866e1978adec6b2acec46f7dda48e94c160a27a53e60f47fb",
 };
+// 배포본에 들어 있는 testnet 설정 파일의 sha256 (x86_64-linux portable release v0.11.0-rc2).
+const FNN_CONFIG_SHA256: Record<string, string> = {
+  "x86_64-linux": "900c814da59fd7b8a8966453297ef9f33cc4f75dc8b3ff56065b5a59a9a27cdc",
+};
 const ROOT = new URL("../", import.meta.url).pathname;
 const DIR = join(ROOT, ".fnn");
 
@@ -150,6 +154,19 @@ async function main(): Promise<void> {
       await rm(extractDir, { recursive: true, force: true });
       throw new Error("could not verify downloaded fnn: archive digest unavailable and the extracted binary does not match the pinned sha256 — refusing to install it");
     }
+    // 아카이브 digest가 없을 때는 함께 설치할 testnet 설정도 고정 해시로 검증한다.
+    const extractedConfigFile = join(extractDir, "config/testnet/config.yml");
+    const expectedConfig = FNN_CONFIG_SHA256[`${arch}-${os}`];
+    if (expectedConfig === undefined || !existsSync(extractedConfigFile)) {
+      await rm(extractDir, { recursive: true, force: true });
+      throw new Error("archive digest unavailable and no pinned testnet config digest for this platform — refusing to install an unverified configuration");
+    }
+    const actualConfig = await sha256File(extractedConfigFile);
+    if (actualConfig !== expectedConfig) {
+      await rm(extractDir, { recursive: true, force: true });
+      throw new Error(`testnet config sha256 mismatch: got ${actualConfig}, expected ${expectedConfig} — refusing to install it`);
+    }
+    console.log("testnet config sha256 ok (pinned)");
   }
   await rename(extracted, binary);
   // 배포본의 config 디렉터리도 함께 설치한다(테스트넷 설정은 config/testnet/config.yml에 있어야 scenario가 시작한다).

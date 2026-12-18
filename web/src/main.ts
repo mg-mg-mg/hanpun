@@ -109,7 +109,7 @@ function comparison() {
     <div><h3>${icon("Collect")}Bank-wire notices (examples)</h3>
     <p>+7% buffer requested (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
     <div><h3>${icon("bolt")}Hanpun (testnet run)</h3>
-    <p>Exact amount in CKB (KRW display fixture)</p><p>Held in ${seconds(trace.evidence.scenarios[0]?.lockMs ?? 0)} (recorded)</p><p>Cancelled &amp; TLC released in ${seconds(trace.evidence.offeredTlcClearedMs)}</p></div>
+    <p>Exact amount in CKB (KRW display fixture)</p><p>Held in ${seconds(trace.evidence.scenarios[0]?.lockMs ?? 0)} (recorded)</p><p>Cancelled &amp; funds released in ${seconds(trace.evidence.offeredTlcClearedMs)}</p></div>
     <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md. These are different measurements: Hanpun's seconds are the recorded off-chain hold/confirm calls on testnet (KRW is a display fixture); the 3–7 day figure is a university's bank-wire receipt-confirmation window and is not a like-for-like comparison.</p>
   </section>`;
 }
@@ -265,7 +265,7 @@ function aside() {
     ${stage(2, "lock", "Funds locked", current >= 3 ? "Received by the university" : current === 2 ? "Locked on the payment channel — awaiting receipt confirmation" : "Held until ID verification", current >= 3 ? lockedLabel : undefined)}
     ${stage(3, "Collect", "Registrar review", expiredWaiting ? "Window expired — no registrar action accepted" : current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
     ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", expiredWaiting ? "Closed — invoice expired" : current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
-    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run). Before repaying, the registrar must confirm both that the old invoice shows Cancelled or Expired and that the channel's offered TLC is back to baseline (this replay cannot show live status).</p>` : ""}</section>${refundTimeline}
+    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. ${tab === "Pay" ? "Ask the registrar to confirm that the old invoice is closed (Cancelled or Expired) and that no hold remains on the channel before paying a new invoice (this replay cannot show live status)." : "Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run). Before repaying, the registrar must confirm both that the old invoice shows Cancelled or Expired and that the channel's offered TLC is back to baseline (this replay cannot show live status)."}</p>` : ""}</section>${refundTimeline}
     <section class="body network"><h2>${icon("network")}Fiber network</h2>
     <dl>${row("Network", "CKB Testnet")}${row("Channel ID", `<code>${short(trace.channelId)}</code>`)}</dl>
     <button data-tab="Evidence" data-focus-key="goto-evidence">View evidence ${icon("arrow")}</button></section>`;
