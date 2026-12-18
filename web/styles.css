@@ -107,9 +107,10 @@ article button { display: flex; margin-top: 14px; width: 100% }
 .evidence .row { flex-wrap: wrap }
 .evidence dd { margin-left: auto }
 #copy { padding: 6px; vertical-align: middle }
-@media (max-width: 370px) {
+@media (max-width: 599px) {
   .brand { flex-wrap: wrap }
-  .badge { position: static }
+  .brand > div { flex: 1; min-width: 0 }
+  .badge { position: static; margin: 4px 0 2px 46px; white-space: normal; max-width: 100% }
   .row, .heading { flex-wrap: wrap }
   dd { margin-left: auto }
 }

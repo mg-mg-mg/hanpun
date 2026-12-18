@@ -24,6 +24,7 @@ let tab: typeof tabs[number] = "Pay";
 let phase: Phase | "pending" = "pending";
 const refunds = new Set<Payment>();
 let secondShown = false;
+let cancelReplay: (() => void) | undefined;
 const day = 86400000;
 const koreaDay = (ms: number) => Math.floor((ms + 9 * 3600000) / day);
 const start = performance.now();
@@ -230,7 +231,7 @@ function aside() {
     <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University name, term, student records (fixtures)</p><p>University ERP integration</p><p>Email/SMS delivery (not sent)</p><p>Consumer wallet</p><p>Mainnet availability</p></div></section>
     <p>Live mode requires the local harness.</p>`;
   const current = ["pending", "posting", "locked", "waiting", "paid"].indexOf(phase);
-  const expiredWaiting = expiredNow() && (phase === "pending" || phase === "waiting");
+  const expiredWaiting = expiredNow() && phase !== "paid" && phase !== "cancelled";
   const secondExpired = expiredOf(1);
   const settleRun = trace.evidence.scenarios[0];
   const mismatchRun = trace.evidence.scenarios[1];
@@ -266,9 +267,10 @@ function aside() {
 }
 function render() {
   const activeKey = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined;
+  const issuedLabel = [...new Set(trace.evidence.scenarios.map((s) => s.invoiceIssuedAt).filter((v): v is string => typeof v === "string"))].map((v) => time(Date.parse(v))).join(" and ");
   const title = tab === "Pay" ? phase === "paid" ? "Receipt (영수증)" : "Tuition invoice (등록금 고지서)" :
     tab === "Collect" ? "Registrar (수납 담당자)" : "Fiber evidence (결제 기록)";
-  const headingStatus = expiredNow() && (phase === "pending" || phase === "waiting") ? "expired" : phase;
+  const headingStatus = expiredNow() && phase !== "paid" && phase !== "cancelled" ? "expired" : phase;
   app.innerHTML = `<header><div class="wrap">
     <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/>
     <path stroke="white" stroke-width="5" d="M12 10v20m16-20v20M12 23l16-6"/></svg>
@@ -276,7 +278,7 @@ function render() {
     <span class="badge">Recorded replay · testnet · simulated KRW</span></div>
     <nav>${tabs.map(name => `<button data-tab="${name}" data-focus-key="tab-${name}" aria-pressed="${tab === name}">${icon(name)}${name}</button>`).join("")}</nav>
     </div></header>
-    <main class="wrap"><p class="replay">Recorded testnet replay${trace.fundingOpenedAt ? ` (channel opened ${time(Date.parse(trace.fundingOpenedAt))}` : " ("}${trace.evidence.invoiceIssuedAt ? `, invoices issued ${time(Date.parse(trace.evidence.invoiceIssuedAt))})` : ")"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
+    <main class="wrap"><p class="replay">Recorded testnet replay${trace.fundingOpenedAt ? ` (channel opened ${time(Date.parse(trace.fundingOpenedAt))}` : " ("}${issuedLabel !== "" ? `, invoices issued ${issuedLabel})` : ")"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
     ${tab === "Pay" ? pay() : tab === "Collect" ? collect() : evidence()}</div>
     <aside>${aside()}</aside></main>
     <footer class="wrap"><p>Hanpun · testnet demo · <a href="https://github.com/mg-mg-mg/hanpun">source on GitHub</a> · <a href="https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371">hackathon brief</a> · see the Evidence tab for what is real and what is mocked.</p></footer>`;
@@ -309,7 +311,15 @@ app.addEventListener("click", async event => {
     window.scrollTo(0, 0);
   } else if (button.id === "pay" && phase === "pending" && !expiredNow()) {
     button.disabled = true;
-    replay(trace, ["posting", "locked", "waiting"], step => {
+    cancelReplay = replay(trace, ["posting", "locked", "waiting"], step => {
+      if (expiredNow()) {
+        // 기한이 지나면 진행 중인 재생을 멈추고 만료 상태로 돌린다(Posting/Locked와 만료 문구가 꼽이지 않게).
+        cancelReplay?.();
+        cancelReplay = undefined;
+        phase = "pending";
+        if (tab !== "Evidence") render();
+        return;
+      }
       phase = step.phase;
       if (tab !== "Evidence") render();
     });
@@ -328,6 +338,11 @@ app.addEventListener("click", async event => {
 });
 render();
 setInterval(() => {
+  if (expiredNow() && (phase === "posting" || phase === "locked")) {
+    cancelReplay?.();
+    cancelReplay = undefined;
+    phase = "pending";
+  }
   const sig = `${due()}|${expiredOf(0)}|${expiredOf(1)}|${phase}|${secondShown}|${refunds.size}`;
   if (sig !== lastExpirySig) render();
 }, 500);

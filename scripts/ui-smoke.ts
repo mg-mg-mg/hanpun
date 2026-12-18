@@ -179,6 +179,31 @@ await wait(900);
 const refundGone4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") === undefined;
 check("Crossing the second invoice deadline removes the stale Refund control and closes the refund timeline", refundAvailable4 && refundGone4 && t4().includes("Registrar action closed") && t4().includes("Deadline passed"));
 
+// 연장 중 만료: 결제 클릭 직후 기한이 지나면 재생 콜백을 멈추고 만료 상태로 돌아가야 한다(Posting/Locked와 만료 문구가 겹치지 않음).
+const win5 = new Window({ url: "https://hanpun.local/" });
+for (const key of ["document", "window", "location", "navigator", "Event", "MouseEvent", "HTMLElement", "Node", "Element", "CustomEvent", "performance", "requestAnimationFrame", "setTimeout", "clearTimeout", "URL"]) {
+  const value = (win5 as unknown as Record<string, unknown>)[key];
+  if (value !== undefined) g[key] = value;
+}
+let clock5 = 0;
+win5.performance.now = () => clock5;
+win5.document.write(html);
+for (const script of [...win5.document.querySelectorAll("script")]) {
+  const code = script.textContent ?? "";
+  if (code.trim().length === 0) continue;
+  new Function(code)();
+}
+const b5 = (label: string) => [...win5.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
+const t5 = () => win5.document.querySelector("#app")?.textContent ?? "";
+await wait(200);
+b5("Pay with Fiber")?.click();
+await wait(100);
+clock5 = 3_605_000;
+await wait(1_800);
+const chip5 = win5.document.querySelector("#app .chip")?.textContent ?? "";
+const labels5 = [...win5.document.querySelectorAll("#app button")].map((b) => (b.textContent ?? "").trim()).join(" | ");
+check("Deadline during payment replay stops the replay and shows the expired state", chip5.includes("Expired") && t5().includes("Expired — window closed") && !t5().includes("Posting") && !labels5.includes("Locked"));
+
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));
   process.exit(1);

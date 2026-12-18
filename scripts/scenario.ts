@@ -349,14 +349,15 @@ async function main(): Promise<void> {
     if (!freshChannelFlag) throw new Error("--reset-channel-state must be paired with --fresh-channel (it archives channel state so a new channel can be opened)");
     const fundingFile = join(ROOT, ".fnn/funding.json");
     const fundedRecord = existsSync(fundingFile);
+    const channelDirs = ["nodeA", "nodeB"].map((name) => join(ROOT, ".fnn", name, "fiber")).filter((dir) => existsSync(dir));
     if (fundedRecord && !process.argv.includes("--force-reset-state")) {
       throw new Error(
         ".fnn/funding.json records an existing channel (normally a completed opening) — reset is for interrupted/missing-record state only. Pass --force-reset-state as well if you really want to archive it.",
       );
     }
-    if (fundedRecord && !process.argv.includes("--ack-funds-stranded")) {
+    if (channelDirs.length > 0 && !process.argv.includes("--ack-funds-stranded")) {
       throw new Error(
-        "WARNING: .fnn/funding.json records a channel, and this reset does NOT recover any CKB still locked in it — the funds stay in the archived node state (fiber.bak-*) and need that old state to close or recover. Re-run with --force-reset-state --ack-funds-stranded to confirm you accept that stranded capacity.",
+        "WARNING: archiving existing channel databases does NOT recover any CKB still locked in them (an interrupted opening can already have locked funds before .fnn/funding.json is written). The funds stay in the archived node state (fiber.bak-*) and need that old state to close or recover. Re-run with --ack-funds-stranded (and --force-reset-state when .fnn/funding.json exists) to confirm you accept that stranded capacity.",
       );
     }
     const stamp = Date.now();
@@ -665,6 +666,11 @@ async function main(): Promise<void> {
       );
       const unseenChannel = afterSend.find((item) => !baselines.has(item.channel_id));
       if (unseenChannel !== undefined) throw new Error(`a new channel ${unseenChannel.channel_id.slice(0, 10)}… appeared during payment — attribution unclear`);
+      const afterIds = new Set(afterSend.map((item) => item.channel_id));
+      const disappeared = [...baselines.keys()].filter((id) => !afterIds.has(id));
+      if (disappeared.length > 0) {
+        throw new Error(`channel(s) present before payment disappeared during payment: ${disappeared.map((id) => id.slice(0, 10) + "…").join(", ")} — attribution unclear`);
+      }
       if (heldDelta !== INVOICE_CKB * SHANNON || otherChanged.length > 0) {
         throw new Error(
           `payment for ${plan.studentId} did not add exactly ${INVOICE_CKB} CKB of offered TLC on channel ${channelId.slice(0, 10)}… (delta ${heldDelta.toString()} shannons; other channels changed: ${otherChanged.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
