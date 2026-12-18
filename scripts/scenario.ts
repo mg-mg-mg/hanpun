@@ -254,6 +254,29 @@ async function channelSnapshot(node: FiberRpc, peerPubkey: string): Promise<Chan
   return list.channels.filter((item) => item.pubkey === peerPubkey);
 }
 
+/** 새 채널 개통 뒤 수취자 노드도 같은 채널 ID·outpoint로 ChannelReady인지 기다린다(개통도 양방향 확인). */
+async function waitRegistrarChannelReady(
+  node: FiberRpc,
+  peerPubkey: string,
+  channelId: string,
+  outpoint: string,
+  timeoutMs: number,
+): Promise<void> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const found = (await channelSnapshot(node, peerPubkey)).find((item) => item.channel_id === channelId);
+    if (found !== undefined) {
+      const state = found.state.state_name;
+      if (state === "ChannelReady" && found.channel_outpoint === outpoint) return;
+      if (state === "Closed" || state === "Abandoned") throw new Error(`registrar channel ended in ${state}`);
+      if (Date.now() > until) throw new Error(`registrar channel ${channelId.slice(0, 10)}… did not reach ChannelReady with the same outpoint in time (state ${state})`);
+    } else if (Date.now() > until) {
+      throw new Error(`registrar node never listed channel ${channelId.slice(0, 10)}… after the payer reported ChannelReady`);
+    }
+    await sleep(1000);
+  }
+}
+
 async function payerChannel(node: FiberRpc, channelId: string): Promise<ChannelView> {
   const list = await node.call<{ channels: ChannelView[] }>("list_channels", [{}]);
   const found = list.channels.find((item) => item.channel_id === channelId);
@@ -533,6 +556,8 @@ async function main(): Promise<void> {
       channel = opened.channel;
       channelStates = opened.states;
       openedNow = true;
+      // 개통도 재사용과 같이 양쪽 노드가 같은 채널 ID·outpoint로 ChannelReady인지 확인한 뒤 기록한다.
+      await waitRegistrarChannelReady(b, infoA.pubkey, channel.channel_id, channel.channel_outpoint, 180_000);
       fundingOpenedAt = openStartedIso;
       fundingReadyAt = now();
       console.log("channel ready in", Date.now() - openStartedMs, "ms");

@@ -110,7 +110,7 @@ function comparison() {
     <p>+7% buffer requested (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
     <div><h3>${icon("bolt")}Hanpun (testnet run)</h3>
     <p>Exact amount in CKB (KRW display fixture)</p><p>Held in ${seconds(trace.evidence.scenarios[0]?.lockMs ?? 0)} (recorded)</p><p>Cancelled &amp; TLC released in ${seconds(trace.evidence.offeredTlcClearedMs)}</p></div>
-    <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
+    <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md. These are different measurements: Hanpun's seconds are the recorded off-chain hold/confirm calls on testnet (KRW is a display fixture); the 3–7 day figure is a university's bank-wire receipt-confirmation window and is not a like-for-like comparison.</p>
   </section>`;
 }
 function pay() {
@@ -144,9 +144,9 @@ function pay() {
         <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run.</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
-        `<p class="hint">Funds are held, not taken: 1 CKB stays locked in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined or the invoice expires, no one can settle it and the hold is cancelled.</p>
+        `<p class="hint">Funds are held, not taken: 1 CKB stays locked in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
         <button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" ? "disabled" : ""}>${
-          phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : "Locked · Received"
+          phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : phase === "locked" ? "Locked…" : "Locked · Received"
         } ${icon("arrow")}</button>`}
     </div></section>${paid ? "" : comparison()}`;
 }
@@ -247,13 +247,18 @@ function aside() {
     </li>`;
   }
   const refunded = refunds.size > 0;
+  const mismatchPayment = trace.payments[1];
+  const refundShortfall = mismatchRun === undefined ? 0n : BigInt(mismatchRun.payerLocalBefore ?? "0") - BigInt(mismatchRun.payerLocalAfter ?? "0");
+  const refundReceipt = refunded && mismatchRun !== undefined && mismatchPayment !== undefined
+    ? `<div class="refund-receipt"><h3>${icon("shield")}Refund receipt <small>second payment</small></h3><dl>${row("Payment hash", `<code class="hash">${escapeText(mismatchRun.hash)}</code>`)}${row("Student ID", escapeText(mismatchRun.studentId))}${row("Amount", money(mismatchPayment))}${row("Fiber amount", `${invoiceCkb} CKB`)}${row("Result", "Cancelled — full amount returned")}${row("Cancelled", `${seconds(mismatchRun.outcomeMs)} after the cancel call`)}${row("TLC back to baseline", `${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call`)}${row("Shortfall", `${escapeText(refundShortfall.toString())} shannon`)}</dl></div>`
+    : "";
   const refundTimeline = (secondShown || refunded) && mismatchRun !== undefined ? `<section class="body"><h2>Refund timeline <small>second payment</small></h2><ol>
     <li class="done"><span>${icon("check")}</span><div><strong>Invoice issued</strong><p>${escapeText(trace.term + " · " + mismatchRun.studentId)}</p></div></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Fiber payment</strong><p>Payment submitted</p></div></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Funds locked</strong><p>Received by the university</p></div><b>${seconds(mismatchRun.lockMs)} after payment</b></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Registrar review</strong><p>ID mismatch — not in record fixture</p></div></li>
     <li class="${refunded ? "done" : secondExpired ? "" : "active"}"><span>${icon(refunded ? "check" : "shield")}</span><div><strong>${refunded ? "Hold cancelled — funds returned" : secondExpired ? "Registrar action closed" : "Refund pending"}</strong><p>${refunded ? `Cancelled in ${seconds(mismatchRun.outcomeMs)}; held TLC back to baseline ${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call` : secondExpired ? "Invoice expired — the hold cannot be settled by the registrar (expiry/return path not exercised in the recorded run)" : "Registrar can refund the held payment"}</p></div>${refunded ? `<b>shortfall ${escapeText((BigInt(mismatchRun.payerLocalBefore ?? "0") - BigInt(mismatchRun.payerLocalAfter ?? "0")).toString())} shannon</b>` : ""}</li>
-    </ol></section>` : "";
+    </ol>${refundReceipt}</section>` : "";
   return `<section class="body"><h2>Payment timeline <small>replay pacing</small></h2><ol>
     ${stage(0, "Evidence", "Invoice issued", escapeText(trace.term + " · " + invoice.studentId))}
     ${stage(1, "send", current === 1 ? "Posting" : "Fiber payment", current === 0 ? "Ready to send" : "Payment submitted")}

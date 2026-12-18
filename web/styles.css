@@ -100,6 +100,7 @@ li b { margin-left: auto; font-size: 12px; color: var(--teal) }
 .network button { padding: 8px 0 0; border: none; border-top: 1px solid var(--line); width: 100%; justify-content: space-between; border-radius: 0 }
 code, .evidence dd { font: 13px/1.5 ui-monospace, "Liberation Mono", monospace }
 article, .evidence .row { border-top: 1px solid var(--line); padding: 16px 0 }
+.refund-receipt { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px }
 article:last-child { padding-bottom: 0 }
 article p, .evidence p { margin-top: 8px; overflow-wrap: anywhere }
 .success, .warning { padding: 6px 10px; border-radius: 8px; margin: 0 }

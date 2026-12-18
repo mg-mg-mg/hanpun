@@ -19,6 +19,14 @@ for (const script of [...win.document.querySelectorAll("script")]) {
   new Function(code)();
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const waitFor = async (ok: () => boolean, timeoutMs = 8000) => {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (ok()) return true;
+    await wait(40);
+  }
+  return ok();
+};
 const failures: string[] = [];
 const check = (name: string, ok: boolean) => {
   console.log((ok ? "PASS " : "FAIL ") + name);
@@ -48,7 +56,7 @@ check("Collect before payment has no Confirm button", find("Confirm registration
 await click("Pay");
 
 await click("Pay with Fiber");
-await wait(2600);
+await waitFor(() => (app?.querySelector(".chip")?.textContent ?? "").includes("Received"));
 check("Pay flow reaches Received (held)", (app?.querySelector(".chip")?.textContent ?? "").includes("Received"));
 check("Review as registrar appears after payment", find("Review as registrar") !== undefined);
 
@@ -68,6 +76,7 @@ check("Refund cancels the mismatched payment", text().includes("Cancelled") && t
 check("Refund timeline shows the mismatch payment and exact shortfall", text().includes("Refund timeline") && text().includes("Hold cancelled — funds returned") && text().includes("shortfall 0 shannon"));
 const mismatchLock = traceJson.evidence.scenarios[1]?.lockMs ?? 0;
 check("Refund timeline shows recorded timings", text().includes(`${mismatchLock / 1000} s after payment`) && text().includes(`${traceJson.evidence.offeredTlcClearedMs / 1000} s`));
+check("Refund shows a dedicated second-payment refund receipt with hash, amount and shortfall", text().includes("Refund receipt") && text().includes("Cancelled — full amount returned") && text().includes("shortfall 0 shannon"));
 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));
@@ -88,7 +97,7 @@ for (const script of [...win2.document.querySelectorAll("script")]) {
   new Function(code)();
 }
 win2.performance.now = () => 3_605_000;
-await wait(1_300);
+await waitFor(() => (win2.document.querySelector("#app")?.textContent ?? "").includes("Expired — window closed"));
 const text2 = win2.document.querySelector("#app")?.textContent ?? "";
 check("Expiry disables Pay and shows the expired window message", text2.includes("Expired — window closed") && text2.includes("Confirmation window expired"));
 check("Expired pay view offers a re-issue recovery instruction", text2.includes("Ask the registrar (university) to issue a new invoice"));
@@ -117,9 +126,9 @@ for (const script of [...win3.document.querySelectorAll("script")]) {
 }
 const b3 = (label: string, exact = false) => [...win3.document.querySelectorAll("#app button")].find((b) => exact ? (b.textContent ?? "").trim() === label : (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
 const t3 = () => win3.document.querySelector("#app")?.textContent ?? "";
-await wait(300);
+await wait(200);
 b3("Pay with Fiber")?.click();
-await wait(2_000);
+await waitFor(() => b3("Review as registrar") !== undefined);
 b3("Review as registrar")?.click();
 await wait(150);
 b3("Confirm registration", true)?.click();
@@ -158,9 +167,9 @@ for (const script of [...win4.document.querySelectorAll("script")]) {
 }
 const b4 = (label: string, exact = false) => [...win4.document.querySelectorAll("#app button")].find((b) => exact ? (b.textContent ?? "").trim() === label : (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
 const t4 = () => win4.document.querySelector("#app")?.textContent ?? "";
-await wait(300);
+await wait(200);
 b4("Pay with Fiber")?.click();
-await wait(2_000);
+await waitFor(() => b4("Review as registrar") !== undefined);
 b4("Review as registrar")?.click();
 await wait(150);
 b4("Confirm registration", true)?.click();
@@ -199,7 +208,7 @@ await wait(200);
 b5("Pay with Fiber")?.click();
 await wait(100);
 clock5 = 3_605_000;
-await wait(1_800);
+await waitFor(() => (win5.document.querySelector("#app .chip")?.textContent ?? "").includes("Expired"), 4000);
 const chip5 = win5.document.querySelector("#app .chip")?.textContent ?? "";
 const labels5 = [...win5.document.querySelectorAll("#app button")].map((b) => (b.textContent ?? "").trim()).join(" | ");
 check("Deadline during payment replay stops the replay and shows the expired state", chip5.includes("Expired") && t5().includes("Expired — window closed") && !t5().includes("Posting") && !labels5.includes("Locked"));
