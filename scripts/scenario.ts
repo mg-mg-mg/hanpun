@@ -1,0 +1,653 @@
+// 한푼 시나리오 하네스: 실제 CKB Fiber 테스트넷 노드 두 대를 띄우고
+// (1) 정상 등록금 결제 → 수납 담당자 확정(settle) (2) 학번 불일치 → 취소·환불(cancel)을 실행해
+// 웹 UI가 재생할 trace.json / web/src/trace.ts를 만든다.
+//
+// 실행
+//   bun run scenario --fund     두 노드의 CKB 주소와 잔액을 보여 주고, 둘 다 충분해질 때까지 기다린다
+//   bun run scenario            채널 개통(또는 재사용) 후 두 시나리오를 실행하고 trace를 쓴다
+//   bun run scenario --fresh-channel   기존 채널을 쓰지 않고 새 채널을 개통해 그 증거를 trace에 담는다
+//
+// 환경 변수: FIBER_SECRET_KEY_PASSWORD (필수, 노드 키 암호)
+import { Address, Script } from "@ckb-ccc/core";
+import { type Subprocess, spawn } from "bun";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join } from "node:path";
+
+const ROOT = new URL("../", import.meta.url).pathname;
+const FNN = join(ROOT, ".fnn/fnn");
+const SECRET = process.env.FIBER_SECRET_KEY_PASSWORD ?? "";
+const FUNDING_CKB = 500n;
+const INVOICE_CKB = 1n;
+// 학부모(개통 측): 500 CKB funding + change cell + 온체인 수수료 + 여유.
+const PARENT_RESERVE_CKB = 600n;
+// 대학(수락 측): fnn v0.11.0-rc2는 채널 요청을 자동 수락할 때 100 CKB를 낸다
+// (V2 commitment lock 점유 99 CKB + shutdown 수수료 1 CKB) — crates/fiber-lib/src/fiber/config.rs
+const REGISTRAR_RESERVE_CKB = 120n;
+const CONFIRM_WINDOW_SEC = 3_600; // 청구서 확인 기한 = Fiber hold invoice expiry (1시간)
+const SHANNON = 100_000_000n;
+const CKB_RPC = "https://testnet.ckb.dev/rpc";
+const LOCK_CODE_HASH = "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8";
+
+type Json = Record<string, unknown>;
+type RpcEntry = { node: string; method: string; params: string; result: string; ms: number };
+
+const rpcLog: RpcEntry[] = [];
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const hex = (value: bigint) => "0x" + value.toString(16);
+const now = () => new Date().toISOString();
+
+class FiberRpc {
+  constructor(
+    readonly url: string,
+    readonly label: string,
+  ) {}
+
+  async call<T = Json>(method: string, params: unknown[]): Promise<T> {
+    const started = performance.now();
+    let response: Response;
+    try {
+      response = await fetch(this.url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (error) {
+      throw new Error(`${this.label} ${method} request failed: ${String(error)}`);
+    }
+    if (!response.ok) throw new Error(`${this.label} ${method} HTTP ${response.status}`);
+    const body = (await response.json()) as { result?: T; error?: unknown };
+    const ms = Math.round(performance.now() - started);
+    rpcLog.push({
+      node: this.label,
+      method,
+      params: summarizeParams(params).replace(/payment_preimage 0x[0-9a-f]+/gu, "payment_preimage 0x…(held off-node)"),
+      result: body.error === undefined ? summarizeResult(body.result) : "error: " + JSON.stringify(body.error).slice(0, 120),
+      ms,
+    });
+    if (body.error !== undefined) throw new Error(`${this.label} ${method} failed: ${JSON.stringify(body.error)}`);
+    return body.result as T;
+  }
+}
+
+function summarizeParams(params: unknown[]): string {
+  const first = params[0];
+  if (typeof first !== "object" || first === null) return String(first ?? "");
+  return Object.entries(first as Json)
+    .map(([key, value]) => `${key} ${String(value).slice(0, 42)}`)
+    .join(", ")
+    .slice(0, 160);
+}
+
+function summarizeResult(result: unknown): string {
+  if (typeof result !== "object" || result === null) return String(result ?? "null");
+  const record = result as Json;
+  const parts: string[] = [];
+  for (const key of ["state", "status", "invoice_address", "channel_id", "temporary_channel_id", "pubkey"]) {
+    const value = record[key];
+    if (value === undefined) continue;
+    if (key === "state" && typeof value === "object" && value !== null) {
+      parts.push("state " + String((value as Json).state_name ?? ""));
+    } else {
+      parts.push(`${key} ${String(value).slice(0, 60)}`);
+    }
+  }
+  return parts.length > 0 ? parts.join(", ") : "ok";
+}
+
+type NodeSpec = { dir: string; p2pPort: number; rpcPort: number };
+const NODES: NodeSpec[] = [
+  { dir: "nodeA", p2pPort: 8228, rpcPort: 8227 },
+  { dir: "nodeB", p2pPort: 8238, rpcPort: 8237 },
+];
+
+/** 스폰 전에 포트가 비어 있는지 확인한다. 다른 노드가 같은 포트를 잡고 있으면 곧바로 중단한다. */
+async function assertPortFree(port: number): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const server = createServer();
+    server.once("error", (error: NodeJS.ErrnoException) => {
+      reject(new Error(`port ${port} is already in use (${error.code ?? error.message}) — stop the other process and run again`));
+    });
+    server.once("listening", () => server.close(() => resolve()));
+    server.listen(port, "127.0.0.1");
+  });
+}
+
+async function waitRpc(node: FiberRpc, proc: Subprocess, timeoutMs = 45_000): Promise<void> {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (proc.exitCode !== null) {
+      throw new Error(`node process exited with code ${proc.exitCode} before RPC was ready (${node.url})`);
+    }
+    try {
+      await node.call("node_info", []);
+      return;
+    } catch {
+      await sleep(500);
+    }
+  }
+  throw new Error("RPC did not come up: " + node.url);
+}
+
+async function prepareConfig(spec: NodeSpec): Promise<void> {
+  const dir = join(ROOT, ".fnn", spec.dir);
+  await mkdir(join(dir, "ckb"), { recursive: true });
+  const keyPath = join(dir, "ckb/key");
+  if (!existsSync(keyPath)) {
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    await writeFile(keyPath, Buffer.from(key).toString("hex") + "\n", { mode: 0o600 });
+  }
+  const template = await readFile(join(ROOT, ".fnn/config/testnet/config.yml"), "utf8");
+  const config = template
+    .replace('"/ip4/0.0.0.0/tcp/8228"', `"/ip4/127.0.0.1/tcp/${spec.p2pPort}"`)
+    .replace(/  bootnode_addrs:\n(?:    - .*\n)+/, "  bootnode_addrs: []\n")
+    .replace("announce_listening_addr: true", "announce_listening_addr: false")
+    .replace('listening_addr: "127.0.0.1:8227"', `listening_addr: "127.0.0.1:${spec.rpcPort}"`);
+  await writeFile(join(dir, "config.yml"), config);
+}
+
+/** fnn을 셸 없이 환경변수만 주고 띄운다. 로그는 매 실행 새로 쓴다. */
+async function startNode(spec: NodeSpec): Promise<Subprocess> {
+  const dir = join(ROOT, ".fnn", spec.dir);
+  const log = Bun.file(join(dir, "node.log")).writer();
+  const proc = spawn({
+    cmd: [FNN, "-c", join(dir, "config.yml"), "-d", dir],
+    env: { ...process.env, FIBER_SECRET_KEY_PASSWORD: SECRET, RUST_LOG: "info" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const writeAll = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      log.write(decoder.decode(value));
+    }
+  };
+  if (proc.stdout !== undefined && typeof proc.stdout !== "number") void writeAll(proc.stdout as ReadableStream<Uint8Array>);
+  if (proc.stderr !== undefined && typeof proc.stderr !== "number") void writeAll(proc.stderr as ReadableStream<Uint8Array>);
+  return proc;
+}
+
+type NodeInfo = { pubkey: string; default_funding_lock_script?: { args?: string } };
+type ChannelView = {
+  channel_id: string;
+  channel_outpoint: string;
+  pubkey: string;
+  state: { state_name: string };
+  local_balance: string;
+  remote_balance: string;
+  offered_tlc_balance: string;
+};
+type InvoiceView = { status: string; invoice_address?: string };
+
+async function ckbBalance(args: string | undefined, label: string): Promise<bigint> {
+  if (args === undefined) throw new Error(`${label}: node_info returned no default_funding_lock_script`);
+  const response = await fetch(CKB_RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      id: 1,
+      jsonrpc: "2.0",
+      method: "get_cells_capacity",
+      params: [{ script: { code_hash: LOCK_CODE_HASH, hash_type: "type", args }, script_type: "lock" }],
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`CKB RPC HTTP ${response.status} (${label})`);
+  const body = (await response.json()) as { result?: { capacity?: string }; error?: unknown };
+  if (body.error !== undefined || body.result?.capacity === undefined) {
+    throw new Error(`CKB RPC get_cells_capacity failed for ${label}: ${JSON.stringify(body.error ?? "no result")}`);
+  }
+  return BigInt(body.result.capacity);
+}
+
+async function waitChannelReady(
+  node: FiberRpc,
+  peerPubkey: string,
+  timeoutMs: number,
+  knownIds: string[] = [],
+  startedAt = Date.now(),
+): Promise<{ channel: ChannelView; states: { state: string; atMs: number }[] }> {
+  const states: { state: string; atMs: number }[] = [];
+  let last = "";
+  while (Date.now() - startedAt < timeoutMs) {
+    const list = await node.call<{ channels: ChannelView[] }>("list_channels", [{}]);
+    const channel = list.channels.find((item) => item.pubkey === peerPubkey && !knownIds.includes(item.channel_id));
+    if (channel !== undefined) {
+      const state = channel.state.state_name;
+      if (state !== last) {
+        states.push({ state, atMs: Date.now() - startedAt });
+        last = state;
+        console.log(now(), "channel", state);
+      }
+      if (state === "ChannelReady") return { channel, states };
+      if (state === "Closed" || state === "Abandoned") throw new Error(`channel ended in ${state}`);
+    }
+    await sleep(3000);
+  }
+  throw new Error("channel not ready in time");
+}
+
+/** 예약어 주소(ckt1…)로 바꾼다. 지갑 인수는 20바이트 blake160이다. */
+function addressOf(args: string | undefined): string {
+  if (args === undefined) return "(unknown)";
+  return new Address(Script.from({ codeHash: LOCK_CODE_HASH, hashType: "type", args }), "ckt").toString();
+}
+
+async function channelSnapshot(node: FiberRpc, peerPubkey: string): Promise<ChannelView[]> {
+  const list = await node.call<{ channels: ChannelView[] }>("list_channels", [{}]);
+  return list.channels.filter((item) => item.pubkey === peerPubkey);
+}
+
+async function payerChannel(node: FiberRpc, channelId: string): Promise<ChannelView> {
+  const list = await node.call<{ channels: ChannelView[] }>("list_channels", [{}]);
+  const found = list.channels.find((item) => item.channel_id === channelId);
+  if (found === undefined) throw new Error(`channel ${channelId} not found on the payer node`);
+  return found;
+}
+
+/** 우리가 띄운 노드가 맞는지 확인한다: 처음 본 pubkey를 저장하고 이후 실행과 대조. */
+async function assertIdentity(path: string, label: string, pubkey: string): Promise<void> {
+  if (!existsSync(path)) {
+    await writeFile(path, JSON.stringify({ [label]: pubkey }, null, 2));
+    return;
+  }
+  const stored = JSON.parse(await readFile(path, "utf8")) as Record<string, string>;
+  const known = stored[label];
+  if (known !== undefined && known !== pubkey) {
+    throw new Error(`${label} on this port is not the node this repo created (expected ${known.slice(0, 12)}…, got ${pubkey.slice(0, 12)}…) — another process may hold the port`);
+  }
+  if (known === undefined) {
+    stored[label] = pubkey;
+    await writeFile(path, JSON.stringify(stored, null, 2));
+  }
+}
+
+async function waitInvoiceStatus(node: FiberRpc, hash: string, wanted: string, timeoutMs: number): Promise<number> {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const invoice = await node.call<InvoiceView>("get_invoice", [{ payment_hash: hash }]);
+    if (invoice.status === wanted) return Date.now() - started;
+    await sleep(700);
+  }
+  throw new Error(`invoice ${hash} never reached ${wanted}`);
+}
+
+function sha256Hex(bytes: Uint8Array): string {
+  const hasher = new Bun.CryptoHasher("sha256");
+  hasher.update(bytes);
+  return "0x" + Buffer.from(hasher.digest()).toString("hex");
+}
+
+function random32(): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+function toHex(bytes: Uint8Array): string {
+  return "0x" + Buffer.from(bytes).toString("hex");
+}
+
+type Funding = {
+  channelId: string;
+  outpoint: string;
+  confirmMs: number;
+  openedAt: string;
+  readyAt: string;
+  states: { state: string; atMs: number }[];
+};
+
+async function readFunding(path: string): Promise<Funding | undefined> {
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<Funding>;
+    if (typeof parsed.channelId !== "string" || typeof parsed.confirmMs !== "number") return undefined;
+    return {
+      channelId: parsed.channelId,
+      outpoint: typeof parsed.outpoint === "string" ? parsed.outpoint : "",
+      confirmMs: parsed.confirmMs,
+      openedAt: typeof parsed.openedAt === "string" ? parsed.openedAt : "",
+      readyAt: typeof parsed.readyAt === "string" ? parsed.readyAt : typeof parsed.openedAt === "string" ? parsed.openedAt : "",
+      states: Array.isArray(parsed.states) ? parsed.states : [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+async function main(): Promise<void> {
+  if (!existsSync(FNN)) throw new Error("fnn binary missing — run `bun run setup` first");
+  if (SECRET === "") throw new Error("FIBER_SECRET_KEY_PASSWORD is required (it decrypts .fnn/nodeA|B/ckb/key)");
+  for (const spec of NODES) await prepareConfig(spec);
+  for (const spec of NODES) {
+    await assertPortFree(spec.rpcPort);
+    await assertPortFree(spec.p2pPort);
+  }
+
+  const a = new FiberRpc("http://127.0.0.1:8227", "parent");
+  const b = new FiberRpc("http://127.0.0.1:8237", "registrar");
+  const fundingPath = join(ROOT, ".fnn/funding.json");
+  const previous = await readFunding(fundingPath);
+
+  const procs: Subprocess[] = [];
+  const stopAll = async () => {
+    for (const proc of procs) {
+      proc.kill();
+      await proc.exited;
+    }
+  };
+
+  try {
+    let procA: Subprocess | undefined;
+    let procB: Subprocess | undefined;
+    for (const spec of NODES.slice().reverse()) {
+      const proc = await startNode(spec);
+      if (spec.dir === "nodeA") procA = proc;
+      else procB = proc;
+      procs.push(proc);
+    }
+    if (procA === undefined || procB === undefined) throw new Error("failed to spawn both nodes");
+    await waitRpc(a, procA);
+    await waitRpc(b, procB);
+    const identityPath = join(ROOT, ".fnn/identity.json");
+    const infoA = await a.call<NodeInfo>("node_info", []);
+    const infoB = await b.call<NodeInfo>("node_info", []);
+    await assertIdentity(identityPath, "parent", infoA.pubkey);
+    await assertIdentity(identityPath, "registrar", infoB.pubkey);
+    console.log("parent node", infoA.pubkey);
+    console.log("registrar node", infoB.pubkey);
+
+    const parentArgs = infoA.default_funding_lock_script?.args;
+    const registrarArgs = infoB.default_funding_lock_script?.args;
+    const balance = await ckbBalance(parentArgs, "parent");
+    const registrarBalance = await ckbBalance(registrarArgs, "registrar");
+    console.log(
+      "parent wallet",
+      Number(balance / SHANNON),
+      "CKB · registrar wallet",
+      Number(registrarBalance / SHANNON),
+      "CKB",
+    );
+
+    if (process.argv.includes("--fund")) {
+      console.log("parent address   ", addressOf(parentArgs));
+      console.log("registrar address", addressOf(registrarArgs));
+      console.log(
+        `fund BOTH addresses from https://faucet.nervos.org/ (10,000 CKB each is plenty). Required: parent ≥ ${Number(PARENT_RESERVE_CKB)} CKB (500 CKB channel + fee/reserve), registrar ≥ ${Number(REGISTRAR_RESERVE_CKB)} CKB (100 CKB channel contribution + fee). Waiting for both balances…`,
+      );
+      const until = Date.now() + 15 * 60_000;
+      for (;;) {
+        const currentParent = await ckbBalance(parentArgs, "parent");
+        const currentRegistrar = await ckbBalance(registrarArgs, "registrar");
+        console.log(now(), "parent balance", Number(currentParent / SHANNON), "CKB · registrar balance", Number(currentRegistrar / SHANNON), "CKB");
+        if (currentParent >= PARENT_RESERVE_CKB * SHANNON && currentRegistrar >= REGISTRAR_RESERVE_CKB * SHANNON) {
+          console.log("both wallets funded — run `bun run scenario` to open the channel and record the run");
+          return;
+        }
+        if (Date.now() > until) {
+          throw new Error(
+            `funding not complete within 15 minutes: parent needs ≥ ${Number(PARENT_RESERVE_CKB)} CKB (has ${Number(currentParent / SHANNON)}), registrar needs ≥ ${Number(REGISTRAR_RESERVE_CKB)} CKB (has ${Number(currentRegistrar / SHANNON)})`,
+          );
+        }
+        await sleep(15_000);
+      }
+    }
+
+    // 피어 연결: 재시작한 노드는 스스로 다시 붙지 않으므로 매번 연결한다.
+    const peerId = await peerIdFromLog(join(ROOT, ".fnn/nodeB/node.log"));
+    await a.call("connect_peer", [{ address: `/ip4/127.0.0.1/tcp/8238/p2p/${peerId}`, save: true }]);
+    await sleep(1500);
+
+    const fresh = process.argv.includes("--fresh-channel");
+    const readyChannels = (await channelSnapshot(a, infoB.pubkey)).filter(
+      (item) => item.state.state_name === "ChannelReady",
+    );
+    const reuse = !fresh && readyChannels.length > 0;
+    if (reuse && readyChannels.length > 1) {
+      throw new Error(
+        `found ${readyChannels.length} ready channels with the registrar (${readyChannels.map((item) => item.channel_id.slice(0, 10) + "…").join(", ")}). Payment routing could use any of them, so evidence would not be attributable to one channel — close extra channels or start from a clean .fnn state.`,
+      );
+    }
+    if (!reuse) {
+      if (balance < PARENT_RESERVE_CKB * SHANNON) {
+        throw new Error(
+          `parent wallet holds ${Number(balance / SHANNON)} CKB; opening a 500 CKB channel needs about ${Number(PARENT_RESERVE_CKB)} CKB. Run \`bun run scenario --fund\` and fund both printed addresses first.`,
+        );
+      }
+      if (registrarBalance < REGISTRAR_RESERVE_CKB * SHANNON) {
+        throw new Error(
+          `registrar wallet holds ${Number(registrarBalance / SHANNON)} CKB; accepting a 500 CKB channel needs about ${Number(REGISTRAR_RESERVE_CKB)} CKB (100 CKB contribution + fee). Run \`bun run scenario --fund\` and fund both printed addresses first.`,
+        );
+      }
+    }
+
+    let channelStates: { state: string; atMs: number }[] = [];
+    let channel: ChannelView;
+    let openedNow = false;
+    let fundingOpenedAt: string;
+    let fundingReadyAt: string;
+    if (reuse) {
+      channel = readyChannels[0] as ChannelView;
+      const matched = previous?.channelId === channel.channel_id ? previous : undefined;
+      channelStates = matched?.states ?? [];
+      fundingOpenedAt = matched?.openedAt ?? "";
+      fundingReadyAt = matched?.readyAt ?? matched?.openedAt ?? "";
+      console.log("reusing ready channel", channel.channel_id);
+    } else {
+      const known = (await channelSnapshot(a, infoB.pubkey)).map((item) => item.channel_id);
+      const openStartedMs = Date.now();
+      const openStartedIso = now();
+      await a.call("open_channel", [{ pubkey: infoB.pubkey, funding_amount: hex(FUNDING_CKB * SHANNON), public: false }]);
+      const opened = await waitChannelReady(a, infoB.pubkey, 240_000, known, openStartedMs);
+      channel = opened.channel;
+      channelStates = opened.states;
+      openedNow = true;
+      fundingOpenedAt = openStartedIso;
+      fundingReadyAt = now();
+      console.log("channel ready in", Date.now() - openStartedMs, "ms");
+    }
+
+    const channelId = channel.channel_id;
+    const fundingOutpoint = channel.channel_outpoint;
+    let fundingConfirmMs: number;
+    if (openedNow) {
+      fundingConfirmMs = channelStates.at(-1)?.atMs ?? Date.now() - Date.parse(fundingOpenedAt);
+      const record: Funding = {
+        channelId,
+        outpoint: fundingOutpoint,
+        confirmMs: fundingConfirmMs,
+        openedAt: fundingOpenedAt,
+        readyAt: fundingReadyAt,
+        states: channelStates,
+      };
+      await writeFile(fundingPath, JSON.stringify(record, null, 2));
+    } else {
+      fundingConfirmMs = previous?.channelId === channelId ? previous.confirmMs : 0;
+    }
+
+    type Scenario = {
+      studentId: string;
+      matched: boolean;
+      hash: string;
+      invoiceAddress: string;
+      arrivedIso: string;
+      lockMs: number;
+      outcome: "Paid" | "Cancelled";
+      outcomeMs: number;
+    };
+    const scenarios: Scenario[] = [];
+    const plans: { studentId: string; matched: boolean; outcome: "settle" | "cancel" }[] = [
+      { studentId: "20261234", matched: true, outcome: "settle" },
+      { studentId: "20261324", matched: false, outcome: "cancel" },
+    ];
+    const t0 = Date.now();
+    let payerLocalBeforeCancel = 0n;
+    let offeredBeforeCancel = 0n;
+    for (const plan of plans) {
+      const preimage = toHex(random32());
+      const hash = sha256Hex(Buffer.from(preimage.slice(2), "hex"));
+      const invoice = await b.call<InvoiceView>("new_invoice", [
+        {
+          amount: hex(INVOICE_CKB * SHANNON),
+          currency: "Fibt",
+          description: `Tuition ${plan.studentId}`,
+          payment_hash: hash,
+          hash_algorithm: "sha256",
+          expiry: hex(BigInt(CONFIRM_WINDOW_SEC)),
+          final_expiry_delta: "0xdbba00",
+        },
+      ]);
+      const invoiceAddress = invoice.invoice_address ?? "";
+      if (invoiceAddress === "") throw new Error("new_invoice returned no invoice_address");
+      if (plan.outcome === "cancel") {
+        const before = await payerChannel(a, channelId);
+        payerLocalBeforeCancel = BigInt(before.local_balance);
+        offeredBeforeCancel = BigInt(before.offered_tlc_balance);
+      }
+      await a.call("send_payment", [{ invoice: invoiceAddress }]);
+      const lockMs = await waitInvoiceStatus(b, hash, "Received", 30_000);
+      const arrivedIso = now();
+      // 이 결제가 정말 기록 대상 채널에 걸렸는지 확인한다. 다른 채널로 라우팅되면 조용히 넘기지 않는다.
+      const held = await payerChannel(a, channelId);
+      if (BigInt(held.offered_tlc_balance) < INVOICE_CKB * SHANNON) {
+        const carrying = (await channelSnapshot(a, infoB.pubkey)).filter(
+          (item) => BigInt(item.offered_tlc_balance) >= INVOICE_CKB * SHANNON,
+        );
+        throw new Error(
+          `payment for ${plan.studentId} was not routed over channel ${channelId.slice(0, 10)}… (held TLC found on: ${carrying.map((item) => item.channel_id.slice(0, 10) + "…").join(", ") || "none"}) — evidence would not be attributable to this channel`,
+        );
+      }
+      const outcomeStarted = Date.now();
+      if (plan.outcome === "settle") {
+        await b.call("settle_invoice", [{ payment_hash: hash, payment_preimage: preimage }]);
+        await waitInvoiceStatus(b, hash, "Paid", 20_000);
+      } else {
+        await b.call("cancel_invoice", [{ payment_hash: hash }]);
+        await waitInvoiceStatus(b, hash, "Cancelled", 20_000);
+      }
+      const outcomeMs = Date.now() - outcomeStarted;
+      console.log(plan.studentId, plan.outcome, "lock", lockMs, "ms", "outcome", outcomeMs, "ms");
+      scenarios.push({
+        studentId: plan.studentId,
+        matched: plan.matched,
+        hash,
+        invoiceAddress,
+        arrivedIso,
+        lockMs,
+        outcome: plan.outcome === "settle" ? "Paid" : "Cancelled",
+        outcomeMs,
+      });
+    }
+
+    // 취소가 기록 대상 채널에 반영되어 미결 TLC가 사라지는지 확인한다(전액 반환 증거).
+    // 0 ms도 즉시 해소된 유효한 값이므로 null만 실패로 본다.
+    let tlcClearedMs: number | null = null;
+    const tlcStart = Date.now();
+    for (;;) {
+      const current = await payerChannel(a, channelId);
+      if (BigInt(current.offered_tlc_balance) <= offeredBeforeCancel) {
+        tlcClearedMs = Date.now() - tlcStart;
+        break;
+      }
+      if (Date.now() - tlcStart > 20_000) break;
+      await sleep(700);
+    }
+    if (tlcClearedMs === null) throw new Error("held TLC did not clear after cancel_invoice — refund path unverified");
+
+    // 취소한 금액이 같은 채널의 송금자 잔액으로 실제 돌아왔는지 대조한다(수수료 오차 0.01 CKB 허용).
+    const afterCancel = await payerChannel(a, channelId);
+    const refundShortfall = payerLocalBeforeCancel - BigInt(afterCancel.local_balance);
+    if (refundShortfall > 1_000_000n) {
+      throw new Error(`refund not returned to the payer on channel ${channelId.slice(0, 10)}…: shortfall ${refundShortfall.toString()} shannons`);
+    }
+
+    const finalView = await payerChannel(a, channelId);
+
+    const elapsed = (iso: string) => Date.parse(iso) - t0;
+    const match = scenarios[0];
+    const mismatch = scenarios[1];
+    const deadlineMs = Date.now() + CONFIRM_WINDOW_SEC * 1000;
+    const trace = {
+      sample: false,
+      nowIso: new Date().toISOString(),
+      deadlineIso: new Date(deadlineMs).toISOString(),
+      deadlineLabel:
+        new Date(deadlineMs).toLocaleString("en-GB", {
+          timeZone: "Asia/Seoul",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }) + " KST",
+      university: "Seorae University (서라대학교)", // UI 픽스처(실존 대학 아님)
+      term: "2027 Spring", // UI 픽스처
+      parentPubkey: infoA.pubkey,
+      registrarPubkey: infoB.pubkey,
+      channelId,
+      fundingOutpoint,
+      fundingConfirmMs,
+      fundingOpenedAt,
+      fundingReadyAt,
+      payments: scenarios.map((item) => ({
+        studentId: item.studentId,
+        studentIdMatch: item.matched,
+        amountKrw: 4_860_000, // 화면 표시용 고정 환율(목업) — 1 CKB 청구서를 원화로 보여 준다
+        paymentHash: item.hash,
+        arrivedIso: item.arrivedIso,
+      })),
+      // steps: 실제 도착 시각에서 계산한 경과 시간(ms). UI는 이 값만 표시한다.
+      steps: [
+        { phase: "posting" as const, atMs: 0 },
+        { phase: "locked" as const, atMs: match === undefined ? 0 : elapsed(match.arrivedIso) },
+        { phase: "waiting" as const, atMs: match === undefined ? 0 : elapsed(match.arrivedIso) + (match.outcomeMs ?? 0) },
+        { phase: "paid" as const, atMs: match === undefined ? 0 : elapsed(match.arrivedIso) + match.outcomeMs },
+        {
+          phase: "cancelled" as const,
+          atMs: mismatch === undefined ? 0 : elapsed(mismatch.arrivedIso) + mismatch.outcomeMs + tlcClearedMs,
+        },
+      ],
+      rpc: rpcLog,
+      evidence: {
+        channelStates,
+        finalLocalBalance: finalView.local_balance,
+        finalRemoteBalance: finalView.remote_balance,
+        offeredTlcClearedMs: tlcClearedMs,
+        refundShortfallShannons: refundShortfall.toString(),
+        invoiceAmountShannons: hex(INVOICE_CKB * SHANNON),
+        fundingCkb: Number(FUNDING_CKB),
+        invoiceExpirySec: CONFIRM_WINDOW_SEC,
+        scenarios,
+      },
+    };
+    const json = JSON.stringify(trace, null, 2);
+    await writeFile(join(ROOT, "trace.json"), json + "\n");
+    await writeFile(
+      join(ROOT, "web/src/trace.ts"),
+      `// 자동 생성: scripts/scenario.ts (실제 테스트넷 실행 결과)\nimport type { Trace } from "./types";\n\nexport const TRACE = ${json} as const satisfies Trace;\n`,
+    );
+    console.log("trace written", join(ROOT, "trace.json"));
+    console.log("lock", match?.lockMs, "ms · settle", match?.outcomeMs, "ms · cancel→TLC cleared", tlcClearedMs, "ms");
+  } finally {
+    await stopAll();
+  }
+}
+
+async function peerIdFromLog(path: string): Promise<string> {
+  const until = Date.now() + 30_000;
+  while (Date.now() < until) {
+    if (existsSync(path)) {
+      const text = await readFile(path, "utf8");
+      const matches = [...text.matchAll(/\/ip4\/127\.0\.0\.1\/tcp\/8238\/p2p\/([A-Za-z0-9]+)/gu)];
+      const last = matches.at(-1)?.[1];
+      if (last !== undefined) return last;
+    }
+    await sleep(500);
+  }
+  throw new Error("peer id not found in nodeB log");
+}
+
+await main();

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hanpun · Tuition settlement</title>
+  <style>
+:root {
+  --ink: #162c2b;
+  --muted: #596e70;
+  --line: #dfe7e6;
+  --teal: #0f5c56;
+  --mint: #ecf6f3;
+  --pad: 18px;
+  background: #f6f9f8;
+  color: var(--ink);
+  font: 14px/1.5 system-ui, Arial, "Liberation Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd, ol { margin: 0 }
+h1, h2, h3, strong { font-weight: 650; letter-spacing: -.025em }
+h1 { font-size: 21px }
+h2 { font-size: 17px }
+h3 { font-size: 14px }
+small { color: var(--muted); font-size: 12px; font-weight: 450; white-space: nowrap }
+p, dt { color: var(--muted) }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+button, h3, .success, .warning, .network h2, .chip, .badge { display: inline-flex; align-items: center; gap: 8px }
+button {
+  cursor: pointer;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 600;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 15px;
+  justify-content: center;
+}
+button:hover { background: var(--mint) }
+button:focus-visible { outline: 3px solid #258880; outline-offset: 2px }
+button:disabled { cursor: default; opacity: .75 }
+.primary { background: var(--teal); color: white; border: 0; width: 100%; min-height: 50px; font-size: 16px; gap: 12px }
+.primary:hover { background: #0a4843 }
+.wrap { width: min(1096px, 100% - 32px); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+.brand { display: flex; align-items: center; gap: 10px; padding: 18px 0 12px; position: relative }
+.brand svg { width: 36px; height: 36px; color: var(--teal); stroke: none }
+.brand strong { font-size: 23px; line-height: 1.1; letter-spacing: -.05em }
+.brand p { font-size: 11px; margin-top: 4px }
+.badge, .chip, .due b { border-radius: 30px; font-size: 12px; padding: 4px 10px; font-weight: 600; white-space: nowrap }
+.badge { position: absolute; right: 0; top: 19px; font-size: 10px; background: var(--mint); color: var(--teal) }
+.badge:before, .chip:before { content: ""; border-radius: 50%; background: currentColor; width: 6px; height: 6px }
+nav { display: flex; justify-content: space-between }
+nav button { background: transparent; color: var(--muted); border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 13px 8px; margin-bottom: -1px }
+nav [aria-pressed=true] { color: var(--teal); border-color: currentColor }
+main { display: grid; gap: 18px; padding: 24px 0 48px }
+main > *, aside { min-width: 0 }
+.split, .row, .amount { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.heading { margin-bottom: 16px }
+.amber, .warning, .due b { color: #905600; background: #fff4d9 }
+.blue { background: #e9f2ff; color: #225ca1 }
+.teal, .success { color: var(--teal); background: var(--mint) }
+.grey { color: #526061; background: #edf0f0 }
+section { overflow: hidden; background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 4px #143d3505 }
+section + section, aside > p { margin-top: 18px }
+.body { padding: var(--pad) }
+.campus { background: #e4f2ee; display: flex; align-items: center; padding-left: var(--pad); color: var(--teal); min-height: 82px }
+.campus h2 { flex: 1; line-height: 1.35 }
+.campus small { display: block; margin-top: 3px; color: inherit }
+.campus svg { color: #468a80; width: 42%; height: auto; stroke-width: 1.15; align-self: end; margin-right: 3% }
+.amount { border-bottom: 1px solid var(--line); padding-bottom: 16px; font-weight: 500 }
+.amount strong { font-size: clamp(25px, 7.4vw, 38px); color: var(--teal); letter-spacing: -.045em; text-align: right }
+dl { padding: 12px 0; font-size: 13px }
+.row { padding: 7px 0 }
+dt { flex: none }
+dd { text-align: right; font-weight: 550; overflow-wrap: anywhere }
+.due b { display: inline-block; margin-left: 4px; padding: 2px 7px }
+.invoice .primary { margin-top: 6px }
+.compare { display: grid; grid-template-columns: 1fr 1fr; font-size: 12px }
+.compare div { padding: 16px 12px }
+.compare div:last-child { color: var(--teal); background: var(--mint) }
+.compare p { margin-top: 8px; padding-left: 15px; position: relative }
+.compare p:before { content: "–"; position: absolute; left: 0 }
+.compare div:last-child p { color: inherit }
+.compare div:last-child p:before { content: "✓" }
+.scope div:first-child { background: var(--mint); color: var(--teal) }
+.scope div:last-child { background: white; color: var(--muted) }
+.scope p:before, .scope div:last-child p:before { content: "·" }
+ol { list-style: none; padding: 22px 0 0 }
+li { display: flex; gap: 14px; position: relative; color: var(--muted) }
+li:not(:last-child) { padding-bottom: 23px }
+li:not(:last-child):before { content: ""; position: absolute; top: 38px; bottom: 1px; left: 18px; border-left: 1px dashed #c5d3d0 }
+li.done:before { border-color: var(--teal); border-style: solid }
+li span { border-radius: 50%; background: #f2f5f5; display: grid; place-items: center; width: 37px; height: 37px; color: #758786 }
+li p { font-size: 13px; margin-top: 2px }
+li b { margin-left: auto; font-size: 12px; color: var(--teal) }
+.done, .active { color: var(--ink) }
+.done span, .active:first-child span { background: var(--teal); color: white }
+.active span { color: var(--teal); background: #d7eee7 }
+@media (prefers-reduced-motion: no-preference) {
+  .active:not(:first-child) span { animation: highlight .55s ease-out }
+  @keyframes highlight { from { box-shadow: 0 0 0 6px #bce3d9 } }
+}
+.network svg { color: var(--teal) }
+.network button { padding: 8px 0 0; border: none; border-top: 1px solid var(--line); width: 100%; justify-content: space-between; border-radius: 0 }
+code, .evidence dd { font: 13px/1.5 ui-monospace, "Liberation Mono", monospace }
+article, .evidence .row { border-top: 1px solid var(--line); padding: 16px 0 }
+article:last-child { padding-bottom: 0 }
+article p, .evidence p { margin-top: 8px; overflow-wrap: anywhere }
+.success, .warning { padding: 6px 10px; border-radius: 8px; margin: 0 }
+article button { display: flex; margin-top: 14px; width: 100% }
+.evidence .row { flex-wrap: wrap }
+.evidence dd { margin-left: auto }
+#copy { padding: 6px; vertical-align: middle }
+@media (max-width: 370px) {
+  .brand { flex-wrap: wrap }
+  .badge { position: static }
+  .row, .heading { flex-wrap: wrap }
+  dd { margin-left: auto }
+}
+@media (min-width: 600px) {
+  :root { --pad: 26px }
+  .wrap { width: min(1096px, 100% - 72px) }
+  .brand { padding: 24px 0 14px; gap: 13px }
+  .brand svg { width: 44px; height: 44px }
+  .brand strong { font-size: 26px }
+  .brand p, .compare { font-size: 13px }
+  .badge { position: static; margin-left: auto; font-size: 12px; padding: 6px 13px }
+  nav { justify-content: start; gap: 24px }
+  nav button { font-size: 15px; padding: 14px 16px }
+  h1 { font-size: 27px }
+  small, dl { font-size: 14px }
+  h3 { font-size: 16px }
+  .campus h2 { font-size: 21px }
+  .campus { min-height: 103px }
+  .campus svg { max-width: 235px }
+  .compare div { padding: 22px }
+  .compare p { padding-left: 19px }
+  .row { padding: 9px 0 }
+  .amount { font-size: 16px }
+  .invoice dl { padding: 15px 0 20px }
+  .heading { margin-bottom: 20px }
+}
+@media (min-width: 940px) {
+  main { grid-template-columns: 1.58fr 1fr; gap: 28px; padding-top: 36px }
+  aside { padding-top: 60.5px }
+}
+.hash { word-break: break-all; font-size: 11px; color: var(--ink); user-select: all }
+.hint { font-size: 11px; margin-top: 8px; text-align: center }
+footer { padding: 26px 0 40px; }
+footer p { font-size: 11px; color: var(--muted); }
+footer a { color: var(--teal) }
+dl a { color: var(--teal) }
+.foot { font-size: 11px; margin-top: 10px }
+.compare .note { grid-column: 1 / -1; padding: 8px 12px 10px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted) }
+.compare .note:before { content: none }
+
+</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module">
+var I={sample:!1,nowIso:"2026-12-18T03:33:21.081Z",deadlineIso:"2026-12-18T04:33:21.081Z",deadlineLabel:"18 Dec 2026, 13:33 KST",university:"Seorae University (서라대학교)",term:"2027 Spring",parentPubkey:"0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075ca4f10",registrarPubkey:"03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc0193ecfbb",channelId:"0x76020760c2168550949bc61affccb67d961c85ece71696fa29a34c94ff0ed1ab",fundingOutpoint:"0xcaee37f8a7f0dd43c8dd3a19633b0b7fabdd075f6208d9b66869d39e965b82a100000000",fundingConfirmMs:75125,fundingOpenedAt:"2026-12-18T03:32:03.065Z",fundingReadyAt:"2026-12-18T03:33:18.196Z",payments:[{studentId:"20261234",studentIdMatch:!0,amountKrw:4860000,paymentHash:"0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b17a974f61cf65b9f6d8a889d",arrivedIso:"2026-12-18T03:33:18.957Z"},{studentId:"20261324",studentIdMatch:!1,amountKrw:4860000,paymentHash:"0x9194da10d696d32b8bf8036a306fab1aaf2b4914c96a894a0d35e8ddd8eae7bf",arrivedIso:"2026-12-18T03:33:20.375Z"}],steps:[{phase:"posting",atMs:0},{phase:"locked",atMs:755},{phase:"waiting",atMs:1460},{phase:"paid",atMs:1460},{phase:"cancelled",atMs:2877}],rpc:[{node:"parent",method:"node_info",params:"",result:"pubkey 0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075",ms:6},{node:"registrar",method:"node_info",params:"",result:"pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc019",ms:1},{node:"parent",method:"node_info",params:"",result:"pubkey 0374ba14f3e96c3d65e5b1c6c3162ca1ae4b4adb0d214f11d4a81c0a3075",ms:0},{node:"registrar",method:"node_info",params:"",result:"pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a56d05d775678ffc019",ms:0},{node:"parent",method:"connect_peer",params:"address /ip4/127.0.0.1/tcp/8238/p2p/QmfCZ6tHn78kMo, save true",result:"null",ms:0},{node:"parent",method:"list_channels",params:"",result:"ok",ms:3},{node:"parent",method:"list_channels",params:"",result:"ok",ms:0},{node:"parent",method:"open_channel",params:"pubkey 03332785ae1e2848030c9e16cf7960e4465b12356a, funding_amount 0xba43b7400, public false",result:"temporary_channel_id 0x71bb4b78594e633e9439373c3e9ae95e87c2f6b9cb5398f0b94186ad61",ms:4},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:3},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:3},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:11},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:5},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:7},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"parent",method:"list_channels",params:"",result:"ok",ms:2},{node:"registrar",method:"new_invoice",params:"amount 0x5f5e100, currency Fibt, description Tuition 20261234, payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b, hash_algorithm sha256, expiry 0xe10, fin",result:"invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",ms:28},{node:"parent",method:"send_payment",params:"invoice fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxq",result:"status Created",ms:14},{node:"registrar",method:"get_invoice",params:"payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",result:"status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",ms:1},{node:"registrar",method:"get_invoice",params:"payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",result:"status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"registrar",method:"settle_invoice",params:"payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b, payment_preimage 0x…(held off-node)",result:"ok",ms:2},{node:"registrar",method:"get_invoice",params:"payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",result:"status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",ms:0},{node:"registrar",method:"get_invoice",params:"payment_hash 0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b",result:"status Paid, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2an",ms:1},{node:"registrar",method:"new_invoice",params:"amount 0x5f5e100, currency Fibt, description Tuition 20261324, payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914, hash_algorithm sha256, expiry 0xe10, fin",result:"invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"send_payment",params:"invoice fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdt",result:"status Created",ms:4},{node:"registrar",method:"get_invoice",params:"payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",result:"status Open, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",ms:0},{node:"registrar",method:"get_invoice",params:"payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",result:"status Received, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"registrar",method:"cancel_invoice",params:"payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",result:"status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",ms:1},{node:"registrar",method:"get_invoice",params:"payment_hash 0x9194da10d696d32b8bf8036a306fab1aaf2b4914",result:"status Cancelled, invoice_address fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5",ms:0},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:1},{node:"parent",method:"list_channels",params:"",result:"ok",ms:0},{node:"parent",method:"list_channels",params:"",result:"ok",ms:0}],evidence:{channelStates:[{state:"NegotiatingFunding",atMs:6},{state:"CollaboratingFundingTx",atMs:3013},{state:"AwaitingTxSignatures",atMs:6020},{state:"ChannelReady",atMs:75125}],finalLocalBalance:"0x94a39af00",finalRemoteBalance:"0x5f5e100",offeredTlcClearedMs:702,refundShortfallShannons:"0",invoiceAmountShannons:"0x5f5e100",fundingCkb:500,invoiceExpirySec:3600,scenarios:[{studentId:"20261234",matched:!0,hash:"0x1269d3486cfdc4e6ce8236bcb10ded7b9973121b17a974f61cf65b9f6d8a889d",invoiceAddress:"fibt1000000001pc5av2wesezgfw0pnm6vkxwu9pxqktgf8tcfxds2r6y2anpg5gjflgpklepw3re706a8r7qtwxva02njhep0sml5tu9rj9hmk08y36qpgjl8veztxl3e9chaxlvcxw24n0qfl44snyl3tr9cmz9lmhs0f5s78th4rpa9mgndmy5n2q7mzdzg853v9kcmvfwr3m9fjfv22gwu0d3w4qcur92qz5dxmg9ncl0mueakrresjaa5ezlyuqdf0nqaekjw4c9t6crv2w9l9pxd32t70prnx2d4kwqcfuytqfz6ynqzw0fwm09yllprn3khq830st9qhuwqyr93azj3v3ew97y2rd2ygpg88d79",arrivedIso:"2026-12-18T03:33:18.957Z",lockMs:703,outcome:"Paid",outcomeMs:705},{studentId:"20261324",matched:!1,hash:"0x9194da10d696d32b8bf8036a306fab1aaf2b4914c96a894a0d35e8ddd8eae7bf",invoiceAddress:"fibt1000000001pc5av2wesezgfw0pnm6vkm0fkjdtql3y7yr47vpg5e4ef5fyls7jl7sy5zlr47zg8khvatck4mpwpnpplgnj3ufhlefe8mfcrhvs3my5usdeyhhgmvgzkxee87ps5czy4wd498qlvde474t353fj7246rs0qe2dvdjs5drj529w6fshsqgf74vjt8kylhqs6tvjze88hvv2s8kupsyzfc535cggfp3dggp9qhpffx7saarz4w5fkdqffcfczudr4nltp6geujxn77hentx4390hxwxgj0guxthgtrarwa4czanjvv0vg24zu3vpcwnuvv05c7d7v0aulqrkyfdldr3y3ltf8cqk3j23n",arrivedIso:"2026-12-18T03:33:20.375Z",lockMs:703,outcome:"Cancelled",outcomeMs:2}]}};function z(e,a,d){let n=0,c,s=e.steps.filter((l)=>a.includes(l.phase)).map((l)=>{if(c!==void 0)n+=Math.max(700,Math.min(1500,(l.atMs-c)/2));return c=l.atMs,setTimeout(()=>d(l),n)});return()=>s.forEach((l)=>clearTimeout(l))}var t=I,P=document.querySelector("#app");if(!(P instanceof HTMLElement))throw Error("Missing app container");var g=P,T=t.payments[0];if(T===void 0)throw Error("trace has no payments");var v=T,R=["Pay","Collect","Evidence"],m="Pay",i="pending",E=new Set,L=86400000,q=(e)=>Math.floor((e+32400000)/L),A=performance.now(),w=Date.parse(t.deadlineIso),x=()=>Date.parse(t.nowIso)+performance.now()-A;function h(e){let a=t.steps.find((d)=>d.phase===e);if(!a)throw Error(`Missing replay step: ${e}`);return a.atMs}if(!v.studentIdMatch||h("posting")>h("locked")||h("locked")>h("waiting")||h("waiting")>h("paid"))throw Error("Expected a matching tuition invoice and chronological settlement steps");var f=(e)=>`${e/1000} s`,C=(e)=>`₩ ${e.amountKrw.toLocaleString("en-US")}`,k=(e)=>new Date(e).toLocaleTimeString("en-GB",{timeZone:"Asia/Seoul"})+" KST",j=(e)=>o(e.slice(0,10)+"…"+e.slice(-6)),o=(e)=>e.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"),F={Pay:"M2 5h20v14H2z M2 10h20 M6 15h4",Collect:"M3 9l9-6 9 6H3z M5 12v6m5-6v6m4-6v6m5-6v6M2 21h20",Evidence:"M5 3h10l4 4v14H5z M14 3v5h5 M9 12h6m-6 4h6",check:"m5 12 4 4L19 6",clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3 2",send:"M3 11 21 3l-7 18-3-8zM11 13 21 3",lock:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",shield:"M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6",arrow:"M4 12h16m-6-6 6 6-6 6",network:"M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0m14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 18h8M6 15l4-7m4 0 4 7",copy:"M9 9h12v12H9zM15 6V3H3v12h3",bolt:"M14 2 4 14h7l-1 8 10-13h-7z",cross:"m6 6 12 12M18 6 6 18"};function p(e){return`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${F[e]}"/></svg>`}function M(){let e=q(w)-q(x());return`<span class="due">${o(t.deadlineLabel)} <b>${x()>=w?"Expired":e?"D-"+e:"D-Day"}</b></span>`}var y=()=>x()>=w;function D(e){let[a,d]={pending:["amber","Pending"],posting:["amber","Posting"],locked:["blue","Locked"],waiting:["blue","Received"],paid:["teal","Paid"],cancelled:["grey","Cancelled"],expired:["grey","Expired"]}[e];return`<span role="status" class="chip ${a}">${d}</span>`}function r(e,a){return`<div class="row"><dt>${e}</dt><dd>${a}</dd></div>`}function K(){return`<section class="compare">
+    <div><h3>${p("Collect")}Bank wire today</h3>
+    <p>+7% buffer required</p><p>3–7 days to confirm</p><p>1 won short = not registered</p></div>
+    <div><h3>${p("bolt")}Hanpun</h3>
+    <p>Exact amount</p><p>Arrives in seconds</p><p>Refund in seconds if not confirmed</p></div>
+    <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered), Ewha (3–7 day receipt confirmation), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
+  </section>`}function B(){let e=i==="paid",a=Date.parse(v.arrivedIso),d=e?`
+    ${r("Payment hash",`<code class="hash">${o(v.paymentHash)}</code>`)}
+    ${r("Channel ID",`<code>${o(t.channelId)}</code>`)}
+    ${r("Received",k(a))}
+    ${r("Settled",k(a+h("paid")-h("locked")))}`:"";return`<section class="invoice">
+    <div class="campus"><h2>${o(t.university).replace(" ("," <small>(")}</small></h2>
+      <svg viewBox="0 0 220 94" aria-hidden="true">
+        <defs><g id="wing"><path d="M0 91V53h54v38M-3 53l8-12h44l5 12M0 57h54M0 75h54"/>
+        ${[6,18,30,42].map((n)=>`<path d="M${n} 63h5v8h-5z m0 17h5v8h-5z"/>`).join("")}</g></defs>
+        <use href="#wing" x="19"/><use href="#wing" x="147"/>
+        <path d="M70 49l40-20 40 20zM72 53h76M77 48l33-16 33 16M74 87h72M70 91h80M4 92h212
+        M98 35V20h24v15M95 20l15-11 15 11zM110 9V1l10 3-10 2M102 31v-8m16 8v-8
+        M104 87V72a6 6 0 0 1 12 0v15M110 71v16"/>
+        <circle cx="110" cy="41" r="4"/>
+        ${[78,89,100,120,131,142].map((n)=>`<path d="M${n} 53v34m-3-34v34"/>`).join("")}
+      </svg></div>
+    <div class="body">
+      <div class="amount"><span>Tuition ${e?"paid":"due"}</span><strong>${C(v)}</strong></div>
+      <dl>${r("Student ID (학번)",o(v.studentId))}
+      ${r("Term (학기)",o(t.term))}
+      ${e?d:r("Due date (납기)",M())}</dl>
+      ${e?`<p class="success">${p("shield")}Registration confirmed · exact amount received</p>`:i==="waiting"?`<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${p("arrow")}</button>
+        <p class="hint">Demo: opens the university's view of this same payment.</p>`:`<button class="primary" id="pay" data-focus-key="pay" ${i!=="pending"||y()?"disabled":""}>${y()?"Expired":i==="pending"?"Pay with Fiber":i==="posting"?"Posting…":"Locked · Received"} ${p("arrow")}</button>`}
+    </div></section>${e?"":K()}`}function Z(){let e=t.payments.filter((n)=>n.studentIdMatch).length,a=y(),d=i==="pending"?'<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>':t.payments.map((n,c)=>{let s=n.studentIdMatch,l=s?i:E.has(n)?"cancelled":"waiting",u=l==="waiting"&&a?"expired":l;return`<article><div class="split"><strong>Student ID ${o(n.studentId)}</strong>${D(u)}</div>
+        <dl>${r("Amount",C(n))}${r("Arrival",u==="posting"?"In transit":k(Date.parse(n.arrivedIso)))}</dl>
+        <p class="${s?"success":"warning"}">${p(s?"check":"cross")}${s?"ID matched":"ID mismatch"}</p>
+        ${u==="cancelled"?"<p>Full amount returned to the parent in seconds</p>":u==="paid"?'<button data-tab="Pay" data-focus-key="goto-receipt">View receipt</button>':u==="expired"?"<p>Deadline passed — confirmation is closed. The hold invoice expires and the held funds are released to the parent.</p>":`<button data-action="${c}" data-focus-key="action-${c}" class="${s?"primary":""}" ${l!=="waiting"?"disabled":""}>${s?"Confirm registration":"Refund"}</button>`}
+        </article>`}).join("");return`<section class="body">
+    <h2>${i==="pending"?"Waiting for a payment":`${t.payments.length} payments arrived · ${e} matched · ${t.payments.length-e} mismatch`}</h2>
+    <dl>${r("Due date",M())}</dl>
+    ${d}</section>`}function O(){let e=t.fundingOutpoint.slice(0,66),a=t.rpc.filter((s)=>["connect_peer","open_channel","new_invoice","send_payment","settle_invoice","cancel_invoice"].includes(s.method)),d=t.rpc.length-a.length,n=t.evidence.scenarios[0],c=t.evidence.channelStates.map((s)=>`${o(s.state)} @ ${f(s.atMs)}`).join(" → ");return`<section class="body evidence"><h2>Fiber testnet</h2>
+    ${t.sample?"<p>Sample trace · Placeholder IDs and timings for this replay.</p>":`<p>Recorded ${k(Date.parse(t.nowIso))} from a live testnet run.</p>`}
+    <dl>${r("Parent (학부모) pubkey",o(t.parentPubkey))}
+    ${r("Registrar pubkey",o(t.registrarPubkey))}
+    ${r("Channel ID",`<code>${o(t.channelId)}</code>`)}
+    ${r("Channel funding tx",`<a href="https://pudge.explorer.nervos.org/transaction/${e}" target="_blank" rel="noreferrer">${j(e)}</a>`)}
+    ${r("Channel ready after",`${f(t.fundingConfirmMs)}${t.fundingReadyAt?` (ready at ${k(Date.parse(t.fundingReadyAt))})`:""}`)}
+    ${c===""?"":r("Funding states",c)}
+    ${r("Payment → held",f(n?.lockMs??0))}
+    ${r("Registrar confirm → settled",f(n?.outcomeMs??0))}
+    ${r("Refund → held funds released",f(t.evidence.offeredTlcClearedMs))}
+    </dl>
+    <p class="foot">Latencies measured over JSON-RPC with a 0.7 s state-poll interval (poll resolution 0.7 s). The hosted page replays this recorded run; the step animation is paced, not to scale — the exact latencies are the values above.</p>
+    <dl>${t.payments.map((s)=>r("Hold invoice · "+o(s.studentId),`<code>${o(s.paymentHash)}</code>`)).join("")}</dl>
+    </section>
+    <section class="body"><h2>RPC calls</h2>
+    <p>${a.length} Fiber calls that move money or the channel; ${d} routine state polls hidden (summarised parameters and results).</p>
+    ${a.map((s)=>`<article><div class="split"><code>${o(s.method)}${s.node?` · ${o(s.node)}`:""}</code>${s.ms} ms</div>
+    <p>${o(s.params)} → ${o(s.result==="null"?"ok":s.result)}</p></article>`).join("")}</section>`}function V(){if(m==="Evidence")return`<section class="compare scope">
+    <div><h3>What is real</h3><p>Fiber testnet channel</p><p>Hold invoice</p><p>Held payment</p><p>Settle / cancel</p><p>Channel and payment IDs</p></div>
+    <div><h3>What is mocked</h3><p>KRW ↔ RUSD conversion</p><p>University ERP integration</p><p>Email/SMS delivery</p><p>Mainnet availability</p></div></section>
+    <p>Live mode requires the local harness.</p>`;let e=["pending","posting","locked","waiting","paid"].indexOf(i),a=t.evidence.scenarios[0],d=`${f(a?.lockMs??h("locked"))} after payment`,n=`${f(a?.outcomeMs??0)} after confirm`;function c(s,l,u,H,_){let S=e>s||e===4;return`<li class="${S?"done":s===e?"active":""}">
+      <span>${p(S?"check":l)}</span>
+      <div><strong>${u}</strong><p>${H}</p></div>
+      ${_===void 0?"":`<b>${_}</b>`}
+    </li>`}return`<section class="body"><h2>Payment timeline <small>replay pacing</small></h2><ol>
+    ${c(0,"Evidence","Invoice issued",o(t.term+" · "+v.studentId))}
+    ${c(1,"send",e===1?"Posting":"Fiber payment",e===0?"Ready to send":"Payment submitted")}
+    ${c(2,"lock","Funds locked",e>=2?"Received by the university":"Held until ID verification",e>=2?d:void 0)}
+    ${c(3,"Collect","Registrar review",e===3?"Waiting for registrar":e===4?"Student ID matched":"Student ID check")}
+    ${c(4,"shield",e===4?"Registration confirmed":"Settlement",e===4?"Paid in full":"Released on confirmation",e===4?n:void 0)}
+    </ol></section>
+    <section class="body network"><h2>${p("network")}Fiber network</h2>
+    <dl>${r("Network","CKB Testnet")}${r("Channel ID",`<code>${j(t.channelId)}</code>`)}</dl>
+    <button data-tab="Evidence" data-focus-key="goto-evidence">View evidence ${p("arrow")}</button></section>`}function b(){let e=document.activeElement instanceof HTMLElement?document.activeElement.dataset.focusKey:void 0,a=m==="Pay"?i==="paid"?"Receipt (영수증)":"Tuition invoice (등록금 고지서)":m==="Collect"?"Registrar (수납 담당자)":"Fiber evidence (결제 기록)";if(g.innerHTML=`<header><div class="wrap">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="currentColor"/>
+    <path stroke="white" stroke-width="5" d="M12 10v20m16-20v20M12 23l16-6"/></svg>
+    <div><strong>Hanpun</strong><p>Exact-amount tuition settlement on CKB Fiber</p></div>
+    <span class="badge">Testnet demo · simulated KRW</span></div>
+    <nav>${R.map((d)=>`<button data-tab="${d}" data-focus-key="tab-${d}" aria-pressed="${m===d}">${p(d)}${d}</button>`).join("")}</nav>
+    </div></header>
+    <main class="wrap"><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${a.replace(" ("," <small>(")}</small></h1>${m==="Pay"?D(y()&&i==="pending"?"expired":i):""}</div>
+    ${m==="Pay"?B():m==="Collect"?Z():O()}</div>
+    <aside>${V()}</aside></main>
+    <footer class="wrap"><p>Hanpun · testnet demo · <a href="https://github.com/mg-mg-mg/hanpun">source on GitHub</a> · <a href="https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371">hackathon brief</a> · see the Evidence tab for what is real and what is mocked.</p></footer>`,e!==void 0){let d=g.querySelector(`[data-focus-key="${e}"]`);if(d!==null&&!d.hasAttribute("disabled"))d.focus({preventScroll:!0});else g.querySelector("[data-focus-fallback]")?.focus({preventScroll:!0})}}g.addEventListener("click",async(e)=>{if(!(e.target instanceof Element))return;let a=e.target.closest("button");if(!a||a.disabled)return;let d=R.find((n)=>n===a.dataset.tab);if(d)m=d,b(),g.querySelector("nav [aria-pressed=true]")?.focus({preventScroll:!0}),window.scrollTo(0,0);else if(a.id==="pay"&&i==="pending"&&!y())a.disabled=!0,z(t,["posting","locked","waiting"],(n)=>{if(i=n.phase,m!=="Evidence")b()});else if(a.dataset.action!==void 0){if(y()){b();return}let n=t.payments[Number(a.dataset.action)];if(!n)return;if(n.studentIdMatch&&i==="waiting")i="paid";else if(!n.studentIdMatch&&(i==="waiting"||i==="paid"))E.add(n);b()}});b();setInterval(()=>{let e=g.querySelector(".due");if(e&&e.outerHTML!==M())b()},1000);
+
+</script>
+</body>
+</html>

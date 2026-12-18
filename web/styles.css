@@ -1,0 +1,151 @@
+:root {
+  --ink: #162c2b;
+  --muted: #596e70;
+  --line: #dfe7e6;
+  --teal: #0f5c56;
+  --mint: #ecf6f3;
+  --pad: 18px;
+  background: #f6f9f8;
+  color: var(--ink);
+  font: 14px/1.5 system-ui, Arial, "Liberation Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, dl, dd, ol { margin: 0 }
+h1, h2, h3, strong { font-weight: 650; letter-spacing: -.025em }
+h1 { font-size: 21px }
+h2 { font-size: 17px }
+h3 { font-size: 14px }
+small { color: var(--muted); font-size: 12px; font-weight: 450; white-space: nowrap }
+p, dt { color: var(--muted) }
+svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
+button, h3, .success, .warning, .network h2, .chip, .badge { display: inline-flex; align-items: center; gap: 8px }
+button {
+  cursor: pointer;
+  color: var(--teal);
+  font: inherit;
+  font-weight: 600;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 15px;
+  justify-content: center;
+}
+button:hover { background: var(--mint) }
+button:focus-visible { outline: 3px solid #258880; outline-offset: 2px }
+button:disabled { cursor: default; opacity: .75 }
+.primary { background: var(--teal); color: white; border: 0; width: 100%; min-height: 50px; font-size: 16px; gap: 12px }
+.primary:hover { background: #0a4843 }
+.wrap { width: min(1096px, 100% - 32px); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+.brand { display: flex; align-items: center; gap: 10px; padding: 18px 0 12px; position: relative }
+.brand svg { width: 36px; height: 36px; color: var(--teal); stroke: none }
+.brand strong { font-size: 23px; line-height: 1.1; letter-spacing: -.05em }
+.brand p { font-size: 11px; margin-top: 4px }
+.badge, .chip, .due b { border-radius: 30px; font-size: 12px; padding: 4px 10px; font-weight: 600; white-space: nowrap }
+.badge { position: absolute; right: 0; top: 19px; font-size: 10px; background: var(--mint); color: var(--teal) }
+.badge:before, .chip:before { content: ""; border-radius: 50%; background: currentColor; width: 6px; height: 6px }
+nav { display: flex; justify-content: space-between }
+nav button { background: transparent; color: var(--muted); border: none; border-bottom: 3px solid transparent; border-radius: 0; padding: 13px 8px; margin-bottom: -1px }
+nav [aria-pressed=true] { color: var(--teal); border-color: currentColor }
+main { display: grid; gap: 18px; padding: 24px 0 48px }
+main > *, aside { min-width: 0 }
+.split, .row, .amount { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.heading { margin-bottom: 16px }
+.amber, .warning, .due b { color: #905600; background: #fff4d9 }
+.blue { background: #e9f2ff; color: #225ca1 }
+.teal, .success { color: var(--teal); background: var(--mint) }
+.grey { color: #526061; background: #edf0f0 }
+section { overflow: hidden; background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 4px #143d3505 }
+section + section, aside > p { margin-top: 18px }
+.body { padding: var(--pad) }
+.campus { background: #e4f2ee; display: flex; align-items: center; padding-left: var(--pad); color: var(--teal); min-height: 82px }
+.campus h2 { flex: 1; line-height: 1.35 }
+.campus small { display: block; margin-top: 3px; color: inherit }
+.campus svg { color: #468a80; width: 42%; height: auto; stroke-width: 1.15; align-self: end; margin-right: 3% }
+.amount { border-bottom: 1px solid var(--line); padding-bottom: 16px; font-weight: 500 }
+.amount strong { font-size: clamp(25px, 7.4vw, 38px); color: var(--teal); letter-spacing: -.045em; text-align: right }
+dl { padding: 12px 0; font-size: 13px }
+.row { padding: 7px 0 }
+dt { flex: none }
+dd { text-align: right; font-weight: 550; overflow-wrap: anywhere }
+.due b { display: inline-block; margin-left: 4px; padding: 2px 7px }
+.invoice .primary { margin-top: 6px }
+.compare { display: grid; grid-template-columns: 1fr 1fr; font-size: 12px }
+.compare div { padding: 16px 12px }
+.compare div:last-child { color: var(--teal); background: var(--mint) }
+.compare p { margin-top: 8px; padding-left: 15px; position: relative }
+.compare p:before { content: "–"; position: absolute; left: 0 }
+.compare div:last-child p { color: inherit }
+.compare div:last-child p:before { content: "✓" }
+.scope div:first-child { background: var(--mint); color: var(--teal) }
+.scope div:last-child { background: white; color: var(--muted) }
+.scope p:before, .scope div:last-child p:before { content: "·" }
+ol { list-style: none; padding: 22px 0 0 }
+li { display: flex; gap: 14px; position: relative; color: var(--muted) }
+li:not(:last-child) { padding-bottom: 23px }
+li:not(:last-child):before { content: ""; position: absolute; top: 38px; bottom: 1px; left: 18px; border-left: 1px dashed #c5d3d0 }
+li.done:before { border-color: var(--teal); border-style: solid }
+li span { border-radius: 50%; background: #f2f5f5; display: grid; place-items: center; width: 37px; height: 37px; color: #758786 }
+li p { font-size: 13px; margin-top: 2px }
+li b { margin-left: auto; font-size: 12px; color: var(--teal) }
+.done, .active { color: var(--ink) }
+.done span, .active:first-child span { background: var(--teal); color: white }
+.active span { color: var(--teal); background: #d7eee7 }
+@media (prefers-reduced-motion: no-preference) {
+  .active:not(:first-child) span { animation: highlight .55s ease-out }
+  @keyframes highlight { from { box-shadow: 0 0 0 6px #bce3d9 } }
+}
+.network svg { color: var(--teal) }
+.network button { padding: 8px 0 0; border: none; border-top: 1px solid var(--line); width: 100%; justify-content: space-between; border-radius: 0 }
+code, .evidence dd { font: 13px/1.5 ui-monospace, "Liberation Mono", monospace }
+article, .evidence .row { border-top: 1px solid var(--line); padding: 16px 0 }
+article:last-child { padding-bottom: 0 }
+article p, .evidence p { margin-top: 8px; overflow-wrap: anywhere }
+.success, .warning { padding: 6px 10px; border-radius: 8px; margin: 0 }
+article button { display: flex; margin-top: 14px; width: 100% }
+.evidence .row { flex-wrap: wrap }
+.evidence dd { margin-left: auto }
+#copy { padding: 6px; vertical-align: middle }
+@media (max-width: 370px) {
+  .brand { flex-wrap: wrap }
+  .badge { position: static }
+  .row, .heading { flex-wrap: wrap }
+  dd { margin-left: auto }
+}
+@media (min-width: 600px) {
+  :root { --pad: 26px }
+  .wrap { width: min(1096px, 100% - 72px) }
+  .brand { padding: 24px 0 14px; gap: 13px }
+  .brand svg { width: 44px; height: 44px }
+  .brand strong { font-size: 26px }
+  .brand p, .compare { font-size: 13px }
+  .badge { position: static; margin-left: auto; font-size: 12px; padding: 6px 13px }
+  nav { justify-content: start; gap: 24px }
+  nav button { font-size: 15px; padding: 14px 16px }
+  h1 { font-size: 27px }
+  small, dl { font-size: 14px }
+  h3 { font-size: 16px }
+  .campus h2 { font-size: 21px }
+  .campus { min-height: 103px }
+  .campus svg { max-width: 235px }
+  .compare div { padding: 22px }
+  .compare p { padding-left: 19px }
+  .row { padding: 9px 0 }
+  .amount { font-size: 16px }
+  .invoice dl { padding: 15px 0 20px }
+  .heading { margin-bottom: 20px }
+}
+@media (min-width: 940px) {
+  main { grid-template-columns: 1.58fr 1fr; gap: 28px; padding-top: 36px }
+  aside { padding-top: 60.5px }
+}
+.hash { word-break: break-all; font-size: 11px; color: var(--ink); user-select: all }
+.hint { font-size: 11px; margin-top: 8px; text-align: center }
+footer { padding: 26px 0 40px; }
+footer p { font-size: 11px; color: var(--muted); }
+footer a { color: var(--teal) }
+dl a { color: var(--teal) }
+.foot { font-size: 11px; margin-top: 10px }
+.compare .note { grid-column: 1 / -1; padding: 8px 12px 10px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted) }
+.compare .note:before { content: none }

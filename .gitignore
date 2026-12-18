@@ -1,0 +1,4 @@
+.fnn/
+node_modules/
+web/dist/
+.browser/
