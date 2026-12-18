@@ -29,7 +29,7 @@ function verifyVersion(binary: string): void {
 async function verifyHash(path: string, key: string): Promise<void> {
   const expected = FNN_SHA256[key];
   if (expected === undefined) {
-    console.warn(`no pinned sha256 for ${key}; verify the release archive yourself`);
+    console.warn(`no pinned extracted-binary sha256 for ${key}; version check only`);
     return;
   }
   const hasher = new Bun.CryptoHasher("sha256");
@@ -39,7 +39,28 @@ async function verifyHash(path: string, key: string): Promise<void> {
     await rm(path, { force: true });
     throw new Error(`sha256 mismatch for fnn: got ${actual}, expected ${expected}`);
   }
-  console.log("fnn sha256 ok");
+  console.log("fnn extracted-binary sha256 ok");
+}
+
+/** GitHub release asset digest (sha256) — same for every platform, verified before extracting. */
+async function releaseDigest(asset: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(`https://api.github.com/repos/nervosnetwork/fiber/releases/tags/${VERSION}`, {
+      headers: { "User-Agent": "hanpun-setup" },
+    });
+    if (!response.ok) return undefined;
+    const data = (await response.json()) as { assets?: { name: string; digest?: string | null }[] };
+    const digest = data.assets?.find((item) => item.name === asset)?.digest;
+    return digest?.startsWith("sha256:") ? digest.slice(7) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function sha256File(path: string): Promise<string> {
+  const hasher = new Bun.CryptoHasher("sha256");
+  hasher.update(await Bun.file(path).arrayBuffer());
+  return Buffer.from(hasher.digest()).toString("hex");
 }
 
 async function main(): Promise<void> {
@@ -60,6 +81,17 @@ async function main(): Promise<void> {
   if (!response.ok) throw new Error(`download failed: ${response.status}`);
   const archive = join(DIR, asset);
   await writeFile(archive, new Uint8Array(await response.arrayBuffer()));
+  const digest = await releaseDigest(asset);
+  if (digest !== undefined) {
+    const actual = await sha256File(archive);
+    if (actual !== digest) {
+      await rm(archive, { force: true });
+      throw new Error(`archive sha256 mismatch: got ${actual}, GitHub release digest is ${digest}`);
+    }
+    console.log("release archive sha256 ok (GitHub release asset digest)");
+  } else {
+    console.warn(`GitHub release digest unavailable for ${asset}; checking pinned extracted-binary sha256 instead`);
+  }
   const tar = Bun.spawnSync({ cmd: ["tar", "xzf", archive, "-C", DIR] });
   if (tar.exitCode !== 0) throw new Error("extract failed: " + tar.stderr.toString());
   await rm(archive, { force: true });

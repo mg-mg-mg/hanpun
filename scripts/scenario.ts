@@ -417,12 +417,20 @@ async function main(): Promise<void> {
     await sleep(1500);
 
     const fresh = process.argv.includes("--fresh-channel");
-    const readyChannels = (await channelSnapshot(a, infoB.pubkey)).filter(
-      (item) => item.state.state_name === "ChannelReady",
+    const payerAllChannels = (await a.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
+    const registrarAllChannels = (await b.call<{ channels: ChannelView[] }>("list_channels", [{}])).channels;
+    const readyChannels = payerAllChannels.filter(
+      (item) => item.pubkey === infoB.pubkey && item.state.state_name === "ChannelReady",
     );
-    if (fresh && readyChannels.length > 0) {
+    const unfinished = payerAllChannels.filter((item) => item.state.state_name !== "ChannelReady");
+    if (unfinished.length > 0) {
       throw new Error(
-        `--fresh-channel needs a node with no ready channels (found ${readyChannels.length}: ${readyChannels.map((item) => item.channel_id.slice(0, 10) + "…").join(", ")}). Run without it to reuse the existing channel, or start from a clean .fnn state.`,
+        `parent node has ${unfinished.length} unfinished channel(s) (${unfinished.map((item) => `${item.channel_id.slice(0, 10)}… ${item.state.state_name}`).join(", ")}) from an interrupted previous attempt — wait for it to finish or start from a clean .fnn state before opening or reusing a channel`,
+      );
+    }
+    if (fresh && (payerAllChannels.length > 0 || registrarAllChannels.length > 0)) {
+      throw new Error(
+        `--fresh-channel needs nodes with no channels (parent has ${payerAllChannels.length}, registrar has ${registrarAllChannels.length}). Run without it to reuse the existing channel, or start from a clean .fnn state.`,
       );
     }
     const reuse = !fresh && readyChannels.length > 0;
@@ -502,6 +510,8 @@ async function main(): Promise<void> {
       matched: boolean;
       hash: string;
       invoiceAddress: string;
+      invoiceIssuedAt: string;
+      invoiceDeadlineIso: string;
       arrivedIso: string;
       lockMs: number;
       outcome: "Paid" | "Cancelled";
@@ -511,12 +521,37 @@ async function main(): Promise<void> {
       offeredTlcAfter: string;
       payerLocalBefore: string;
       payerLocalAfter: string;
+      registrarLocalBefore: string;
+      registrarLocalAfter: string;
     };
+    type ChannelSnap = {
+      node: "parent" | "registrar";
+      phase: "before" | "held" | "after";
+      studentId: string;
+      channelId: string;
+      state: string;
+      localBalance: string;
+      remoteBalance: string;
+      offeredTlcBalance: string;
+    };
+    const channelSnapshots: ChannelSnap[] = [];
+    const snap = (node: ChannelSnap["node"], phase: ChannelSnap["phase"], studentId: string, item: ChannelView): ChannelSnap => ({
+      node,
+      phase,
+      studentId,
+      channelId: item.channel_id,
+      state: item.state.state_name,
+      localBalance: BigInt(item.local_balance).toString(),
+      remoteBalance: BigInt(item.remote_balance).toString(),
+      offeredTlcBalance: BigInt(item.offered_tlc_balance).toString(),
+    });
     const scenarios: Scenario[] = [];
     const plans: { studentId: string }[] = [{ studentId: "20261234" }, { studentId: "20261324" }];
     const t0 = Date.now();
     let offeredBeforeCancel = 0n;
+    let offeredBeforeRegCancel = 0n;
     let payerLocalBeforeCancel = 0n;
+    let registrarLocalBeforeCancel = 0n;
     let cancelStartedAt = 0;
     let cancelledAtMs: number | null = null;
     let firstInvoiceIssuedAt = 0;
@@ -525,7 +560,6 @@ async function main(): Promise<void> {
       const matched = outcome === "settle";
       const preimage = toHex(random32());
       const hash = sha256Hex(Buffer.from(preimage.slice(2), "hex"));
-      if (firstInvoiceIssuedAt === 0) firstInvoiceIssuedAt = Date.now();
       const invoice = await b.call<InvoiceView>("new_invoice", [
         {
           amount: hex(INVOICE_CKB * SHANNON),
@@ -537,6 +571,8 @@ async function main(): Promise<void> {
           final_expiry_delta: "0xdbba00",
         },
       ]);
+      const invoiceIssuedAtMs = Date.now();
+      if (firstInvoiceIssuedAt === 0) firstInvoiceIssuedAt = invoiceIssuedAtMs;
       const invoiceAddress = invoice.invoice_address ?? "";
       if (invoiceAddress === "") throw new Error("new_invoice returned no invoice_address");
       // 결제 전 offered TLC 기준값(채널별)을 남긴다. 결제가 이 채널에 실제로 걸렸는지 델타로 확인한다.
@@ -544,11 +580,18 @@ async function main(): Promise<void> {
       const baselines = new Map(peerChannelsBefore.map((item) => [item.channel_id, BigInt(item.offered_tlc_balance)]));
       const before = peerChannelsBefore.find((item) => item.channel_id === channelId);
       if (before === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing before payment`);
+      const regBefore = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
+      if (regBefore === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing on the registrar node before payment`);
       const payerLocalBefore = BigInt(before.local_balance);
       const baselineThis = BigInt(before.offered_tlc_balance);
+      const regLocalBefore = BigInt(regBefore.local_balance);
+      const regOfferedBefore = BigInt(regBefore.offered_tlc_balance);
+      channelSnapshots.push(snap("parent", "before", plan.studentId, before), snap("registrar", "before", plan.studentId, regBefore));
       if (outcome === "cancel") {
         payerLocalBeforeCancel = payerLocalBefore;
         offeredBeforeCancel = baselineThis;
+        registrarLocalBeforeCancel = regLocalBefore;
+        offeredBeforeRegCancel = regOfferedBefore;
       }
       const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
@@ -558,6 +601,9 @@ async function main(): Promise<void> {
       const afterSend = await channelSnapshot(a, infoB.pubkey);
       const thisChannel = afterSend.find((item) => item.channel_id === channelId);
       if (thisChannel === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing after payment`);
+      const regHeld = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
+      if (regHeld === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing on the registrar node after payment`);
+      channelSnapshots.push(snap("parent", "held", plan.studentId, thisChannel), snap("registrar", "held", plan.studentId, regHeld));
       const heldDelta = BigInt(thisChannel.offered_tlc_balance) - baselineThis;
       const otherChanged = afterSend.filter(
         (item) => item.channel_id !== channelId && BigInt(item.offered_tlc_balance) !== (baselines.get(item.channel_id) ?? 0n),
@@ -584,6 +630,8 @@ async function main(): Promise<void> {
         matched,
         hash,
         invoiceAddress,
+        invoiceIssuedAt: new Date(invoiceIssuedAtMs).toISOString(),
+        invoiceDeadlineIso: new Date(invoiceIssuedAtMs + CONFIRM_WINDOW_SEC * 1000).toISOString(),
         arrivedIso,
         lockMs,
         outcome: outcome === "settle" ? "Paid" : "Cancelled",
@@ -593,16 +641,27 @@ async function main(): Promise<void> {
         offeredTlcAfter: "",
         payerLocalBefore: payerLocalBefore.toString(),
         payerLocalAfter: "",
+        registrarLocalBefore: regLocalBefore.toString(),
+        registrarLocalAfter: "",
       };
       scenarios.push(scenario);
       if (outcome === "settle") {
-        // 정산 뒤에도 held TLC가 결제 전 기준값으로 정확히 돌아왔는지 확인한다(결과 시간에는 포함하지 않음).
+        // 정산 뒤 held TLC가 결제 전 기준값으로 정확히 돌아오고, 송금자 잔액이 정확히 1 CKB 줄고 수취자 잔액이 정확히 1 CKB 늘었는지 확인한다(결과 시간에는 포함하지 않음).
         const settleClearStart = Date.now();
         for (;;) {
           const current = await payerChannel(a, channelId);
           if (BigInt(current.offered_tlc_balance) === baselineThis) {
+            const afterReg = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
+            if (afterReg === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing on the registrar node after settle`);
+            const debit = payerLocalBefore - BigInt(current.local_balance);
+            const credit = BigInt(afterReg.local_balance) - regLocalBefore;
+            if (debit !== INVOICE_CKB * SHANNON) throw new Error(`settle debit mismatch: ${debit.toString()} shannons, expected ${(INVOICE_CKB * SHANNON).toString()}`);
+            if (credit !== INVOICE_CKB * SHANNON) throw new Error(`settle credit mismatch: registrar gained ${credit.toString()} shannons, expected ${(INVOICE_CKB * SHANNON).toString()}`);
+            if (BigInt(afterReg.offered_tlc_balance) !== regOfferedBefore) throw new Error("registrar offered TLC did not return to baseline after settle");
             scenario.offeredTlcAfter = BigInt(current.offered_tlc_balance).toString();
             scenario.payerLocalAfter = BigInt(current.local_balance).toString();
+            scenario.registrarLocalAfter = BigInt(afterReg.local_balance).toString();
+            channelSnapshots.push(snap("parent", "after", plan.studentId, current), snap("registrar", "after", plan.studentId, afterReg));
             break;
           }
           if (Date.now() - settleClearStart > 10_000) throw new Error("held TLC did not return to its baseline after settle_invoice");
@@ -630,16 +689,26 @@ async function main(): Promise<void> {
 
     // 취소한 금액이 같은 채널의 송금자 잔액으로 정확히 돌아왔는지 대조한다(허용 오차 없음).
     const afterCancel = await payerChannel(a, channelId);
+    const afterCancelReg = (await channelSnapshot(b, infoA.pubkey)).find((item) => item.channel_id === channelId);
+    if (afterCancelReg === undefined) throw new Error(`channel ${channelId.slice(0, 10)}… missing on the registrar node after cancel`);
     const cancelScenario = scenarios.find((item) => item.outcome === "Cancelled");
     if (cancelScenario === undefined) throw new Error("cancel scenario missing");
     cancelScenario.offeredTlcAfter = BigInt(afterCancel.offered_tlc_balance).toString();
     cancelScenario.payerLocalAfter = BigInt(afterCancel.local_balance).toString();
+    cancelScenario.registrarLocalAfter = BigInt(afterCancelReg.local_balance).toString();
+    channelSnapshots.push(snap("parent", "after", cancelScenario.studentId, afterCancel), snap("registrar", "after", cancelScenario.studentId, afterCancelReg));
     if (BigInt(cancelScenario.offeredTlcAfter) !== offeredBeforeCancel) {
       throw new Error(`cancel TLC did not return to baseline: ${cancelScenario.offeredTlcAfter} vs ${offeredBeforeCancel.toString()}`);
+    }
+    if (BigInt(afterCancelReg.offered_tlc_balance) !== offeredBeforeRegCancel) {
+      throw new Error("registrar offered TLC did not return to baseline after cancel");
     }
     const refundShortfall = payerLocalBeforeCancel - BigInt(afterCancel.local_balance);
     if (refundShortfall !== 0n) {
       throw new Error(`refund not returned exactly to the payer on channel ${channelId.slice(0, 10)}…: shortfall ${refundShortfall.toString()} shannons`);
+    }
+    if (BigInt(afterCancelReg.local_balance) !== registrarLocalBeforeCancel) {
+      throw new Error(`registrar balance changed on cancelled payment: ${afterCancelReg.local_balance} vs ${registrarLocalBeforeCancel.toString()}`);
     }
 
     const finalView = await payerChannel(a, channelId);
@@ -702,6 +771,7 @@ async function main(): Promise<void> {
         startBalancesCkb: { parent: Number(balance / SHANNON), registrar: Number(registrarBalance / SHANNON) },
         peerId,
         scenarios,
+        channelSnapshots,
         studentRecordFixture: { records: [...STUDENT_RECORDS.keys()], note: "test fixture — not real student data" },
       },
     };

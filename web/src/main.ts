@@ -75,10 +75,10 @@ function row(label: string, value: string) {
 }
 function comparison() {
   return `<section class="compare">
-    <div><h3>${icon("Collect")}Bank wire today</h3>
-    <p>+7% buffer required</p><p>3–7 days to confirm</p><p>1 won short = not registered</p></div>
-    <div><h3>${icon("bolt")}Hanpun</h3>
-    <p>Exact amount</p><p>Arrives in seconds</p><p>Refund in seconds if not confirmed</p></div>
+    <div><h3>${icon("Collect")}Bank-wire notices (examples)</h3>
+    <p>+7% buffer required (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
+    <div><h3>${icon("bolt")}Hanpun (testnet run)</h3>
+    <p>Exact amount in CKB (KRW display fixture)</p><p>Held in 0.732 s (recorded)</p><p>Cancelled &amp; TLC released in 0.703 s</p></div>
     <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
   </section>`;
 }
@@ -148,7 +148,7 @@ function collect() {
         </article>`;
     }).join("");
     const next = trace.payments[1];
-    if (phase === "paid" && !showMismatch && next !== undefined) {
+    if (phase === "paid" && !showMismatch && next !== undefined && !isExpired) {
       body += `<p class="hint">Next in the recorded run: a second payment (Student ID ${escapeText(next.studentId)}) arrives and does not match the record. <button data-arrive="1" data-focus-key="arrive">Record second arrival</button></p>`;
     }
   }
@@ -195,10 +195,11 @@ function evidence() {
 function aside() {
   if (tab === "Evidence") return `<section class="compare scope">
     <div><h3>What is real</h3><p>Fiber testnet channel</p><p>Hold invoice</p><p>Held payment</p><p>Settle / cancel</p><p>Channel and payment IDs</p></div>
-    <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University ERP integration</p><p>Email/SMS delivery (not sent)</p><p>Mainnet availability</p></div></section>
+    <div><h3>What is mocked</h3><p>KRW ↔ CKB conversion (fixed rate)</p><p>University name, term, student records (fixtures)</p><p>University ERP integration</p><p>Email/SMS delivery (not sent)</p><p>Consumer wallet</p><p>Mainnet availability</p></div></section>
     <p>Live mode requires the local harness.</p>`;
   const current = ["pending", "posting", "locked", "waiting", "paid"].indexOf(phase);
   const expiredWaiting = expiredNow() && (phase === "pending" || phase === "waiting");
+  const expired = expiredNow();
   const settleRun = trace.evidence.scenarios[0];
   const mismatchRun = trace.evidence.scenarios[1];
   const lockedLabel = `${seconds(settleRun?.lockMs ?? elapsed("locked"))} after payment`;
@@ -218,7 +219,7 @@ function aside() {
     <li class="done"><span>${icon("check")}</span><div><strong>Fiber payment</strong><p>Payment submitted</p></div></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Funds locked</strong><p>Received by the university</p></div><b>${seconds(mismatchRun.lockMs)} after payment</b></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Registrar review</strong><p>ID mismatch — not in record fixture</p></div></li>
-    <li class="${refunded ? "done" : "active"}"><span>${icon(refunded ? "check" : "shield")}</span><div><strong>${refunded ? "Hold cancelled — funds returned" : "Refund pending"}</strong><p>${refunded ? `Cancelled in ${seconds(mismatchRun.outcomeMs)}; held TLC back to baseline ${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call` : "Registrar can refund the held payment"}</p></div>${refunded ? `<b>shortfall ${escapeText((BigInt(mismatchRun.payerLocalBefore ?? "0") - BigInt(mismatchRun.payerLocalAfter ?? "0")).toString())} shannon</b>` : ""}</li>
+    <li class="${refunded ? "done" : expired ? "" : "active"}"><span>${icon(refunded ? "check" : "shield")}</span><div><strong>${refunded ? "Hold cancelled — funds returned" : expired ? "Registrar action closed" : "Refund pending"}</strong><p>${refunded ? `Cancelled in ${seconds(mismatchRun.outcomeMs)}; held TLC back to baseline ${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call` : expired ? "Invoice expired — the hold cannot be settled by the registrar; the protocol returns held funds on expiry" : "Registrar can refund the held payment"}</p></div>${refunded ? `<b>shortfall ${escapeText((BigInt(mismatchRun.payerLocalBefore ?? "0") - BigInt(mismatchRun.payerLocalAfter ?? "0")).toString())} shannon</b>` : ""}</li>
     </ol></section>` : "";
   return `<section class="body"><h2>Payment timeline <small>replay pacing</small></h2><ol>
     ${stage(0, "Evidence", "Invoice issued", escapeText(trace.term + " · " + invoice.studentId))}
@@ -269,7 +270,7 @@ app.addEventListener("click", async event => {
       phase = step.phase;
       if (tab !== "Evidence") render();
     });
-  } else if (button.dataset.arrive !== undefined && phase === "paid") {
+  } else if (button.dataset.arrive !== undefined && phase === "paid" && !expiredNow()) {
     secondShown = true;
     render();
   } else if (button.dataset.action !== undefined) {

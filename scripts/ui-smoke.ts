@@ -72,7 +72,29 @@ check("Refund timeline shows recorded timings", text().includes(`${mismatchLock 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));
 check("Evidence shows recorded latencies", text().includes(String(traceJson.fundingConfirmMs / 1000)) && text().includes(String(traceJson.evidence.offeredTlcClearedMs / 1000)));
-check("Evidence lists what is real and what is mocked", text().includes("What is real") && text().includes("What is mocked"));
+check("Evidence lists what is real and what is mocked", text().includes("What is real") && text().includes("What is mocked") && text().includes("student records (fixtures)"));
+
+// 만료 UI 스모크: 새 창의 시계를 확인 기한(3,600초) 뒤로 돌려 만료 상태를 확인한다.
+const win2 = new Window({ url: "https://hanpun.local/" });
+for (const key of ["document", "window", "location", "navigator", "Event", "MouseEvent", "HTMLElement", "Node", "Element", "CustomEvent", "performance", "requestAnimationFrame", "setTimeout", "clearTimeout", "URL"]) {
+  const value = (win2 as unknown as Record<string, unknown>)[key];
+  if (value !== undefined) g[key] = value;
+}
+win2.document.write(html);
+for (const script of [...win2.document.querySelectorAll("script")]) {
+  const code = script.textContent ?? "";
+  if (code.trim().length === 0) continue;
+  new Function(code)();
+}
+win2.performance.now = () => 3_605_000;
+await wait(1_300);
+const text2 = win2.document.querySelector("#app")?.textContent ?? "";
+check("Expiry disables Pay and shows the expired window message", text2.includes("Expired — window closed") && text2.includes("Confirmation window expired"));
+const collectBtn2 = [...(win2.document.querySelectorAll("#app button"))].find((b) => (b.textContent ?? "").includes("Collect")) as HTMLElement | undefined;
+collectBtn2?.click();
+await wait(100);
+const text2c = win2.document.querySelector("#app")?.textContent ?? "";
+check("Expired registrar view has no Confirm or Refund actions", text2c.includes("Registrar") && !text2c.includes("Confirm registration") && !text2c.includes("Record second arrival"));
 
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));

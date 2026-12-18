@@ -10,7 +10,7 @@ It is an entry for *Show Me the Use Case — Fiber Network Product Hackathon* (N
 
 1. Open **https://mg-mg-mg.github.io/hanpun/** (any browser, no sign-in).
 2. Press **Pay with Fiber** and watch the timeline: the funds lock at the university node in ~0.7 s.
-3. Open **Collect**, press **Confirm registration** (the matched student ID) and **Refund** (the mismatch); then open **Evidence** for the channel, the funding transaction, the latencies and the real-vs-mocked list.
+3. Open **Collect**, press **Confirm registration** (the matched student ID), then **Record second arrival** and **Refund** (the mismatch); open **Evidence** for the channel, the funding transaction, the latencies and the real-vs-mocked list.
 4. To reproduce the run itself: `bun install && bun run setup`, then `export FIBER_SECRET_KEY_PASSWORD=choose-a-passphrase` (any passphrase you pick; it encrypts the local testnet node keys), run `bun run scenario --fund`, fund **both** printed addresses from the [Nervos Pudge Faucet](https://faucet.nervos.org/) (parent needs ≥ 600 CKB, registrar ≥ 120 CKB; one 10,000 CKB claim each is plenty), then run `bun run scenario`. Use `--fresh-channel` to open and record a new channel (only on a node with no ready channel).
 
 ## The problem, in the universities' own words
@@ -39,10 +39,10 @@ So the parent over-sends 7% and waits; the university waits for a correspondent-
 
 | Part | Status |
 |---|---|
-| CKB Fiber channel between two nodes, opened on testnet | **Real** — channel `0xbf51ed698ea117ee979a303e6fc19acf072b22d97e5bc031a740356d7e0cec7f`, funding outpoint `0xe72712adcdf693dfb7124b6f5c352c09b4894e29a436172a68690da054f5a0fb00000000` |
-| Hold invoice created by the university node, paid by the parent node | **Real** — `new_invoice` → `send_payment` → invoice state `Received` in **732 ms** (0.7 s poll) |
-| Registrar confirmation (`settle_invoice` → `Paid`) | **Real** — **704 ms** after the confirmation call |
-| Mismatch refund (`cancel_invoice` → `Cancelled`, held TLC cleared) | **Real** — cancel reached Cancelled 1 ms after the call; held TLC cleared in **703 ms**; payer balance restored (shortfall 0 shannon) |
+| CKB Fiber channel between two nodes, opened on testnet | **Real** — channel `0x6d7762cc416bb4e1a5ae578a00d1469a377ad89426466e4607e653534fc7edff`, funding outpoint `0x1dbb6b53a7ff6ce0f67fd9670fc55de0bd46c4b03d10e18b5fccc399222323a800000000` |
+| Hold invoice created by the university node, paid by the parent node | **Real** — `new_invoice` → `send_payment` → invoice state `Received` in **712 ms** (0.7 s poll) |
+| Registrar confirmation (`settle_invoice` → `Paid`) | **Real** — **725 ms** after the confirmation call |
+| Mismatch refund (`cancel_invoice` → `Cancelled`, held TLC cleared) | **Real** — cancel reached Cancelled 4 ms after the call; held TLC cleared in **707 ms**; payer balance restored (shortfall 0 shannon) |
 | Product UI, replay of the recorded run, evidence panel | **Real** (recorded from the run above; the hosted page replays the trace and never invents values) |
 | KRW amount and KRW ↔ asset conversion | **Mocked** — a fixed display fixture (₩4,860,000 for a 1 CKB invoice); no fiat on/off-ramp is integrated |
 | University ERP / student-record system integration | **Mocked** — the registrar screen is our own, not a Korean university SIS |
@@ -64,8 +64,8 @@ Parent node (fnn)                     Registrar node (fnn)
                         trace.json → web/src/trace.ts → hosted UI replay
 ```
 
-- `scripts/setup.ts` — downloads fnn v0.11.0-rc2 for the host platform, verifies its version and (on x86_64-linux) its pinned sha256, and prepares the testnet config.
-- `scripts/scenario.ts` — checks the ports are free, starts both nodes, verifies their identities, checks both wallets, connects the peers, reuses a single ready channel or opens a new one (recording the funding states observed on a 3 s poll), runs the two flows (settle, cancel), matches Student IDs against a small student-record fixture, verifies that each payment adds exactly 1 CKB of offered TLC on the recorded channel (and nowhere else), that the TLC returns exactly to its baseline and that the refund shortfall is exactly 0, and writes `trace.json` plus `web/src/trace.ts`.
+- `scripts/setup.ts` — downloads fnn v0.11.0-rc2 for the host platform, checks the archive against the GitHub release asset digest (sha256, all platforms) and the extracted binary against its version and pinned sha256 (x86_64-linux), and prepares the testnet config.
+- `scripts/scenario.ts` — checks the ports are free, starts both nodes, verifies their identities, checks both wallets, connects the peers, refuses runs with unfinished channels, reuses a single ready channel or opens a new one (recording the funding states observed on a 3 s poll), decides settle vs cancel from the Student ID + term lookup **before any RPC**, runs the two flows, verifies that each payment adds exactly 1 CKB of offered TLC on the recorded channel (and nowhere else), asserts the settled debit and registrar credit are each exactly 1 CKB, verifies TLC returns exactly to baseline and the refund shortfall is exactly 0, stores sanitized channel snapshots, and writes `trace.json` plus `web/src/trace.ts`.
 - `scripts/build-web.ts` — bundles the TypeScript UI into one self-contained `web/dist/hanpun.html` (no network, no external assets).
 - `scripts/ui-smoke.ts` — headless check of the built page: tabs render, Pay → Received, Collect → Confirm → Paid, recorded second arrival → Refund → Cancelled, Evidence values; exits non-zero on any failure.
 
@@ -95,9 +95,9 @@ Testnet keys stay in `.fnn/nodeA|nodeB/ckb/key` (git-ignored, mode 0600). As `fn
 
 | Screen | What it shows |
 |---|---|
-| ![Pay](docs/screenshots/pay-locked.png) | Parent view after the payment is held (`Received`), timeline shows 0.732 s |
+| ![Pay](docs/screenshots/pay-locked.png) | Parent view after the payment is held (`Received`), timeline shows 0.712 s |
 | ![Registrar](docs/screenshots/registrar.png) | Registrar view: the matched payment (Student ID 20261234) awaiting the registrar's check |
-| ![Receipt](docs/screenshots/receipt.png) | Receipt with payment hash, channel ID, Received time, `≈` Settled time (0.704 s after the confirm call) and the Fiber invoice amount |
+| ![Receipt](docs/screenshots/receipt.png) | Receipt with payment hash, channel ID, Received time, `≈` Settled time (0.725 s after the confirm call) and the Fiber invoice amount |
 | ![Mismatch](docs/screenshots/registrar-mismatch.png) | After **Record second arrival**: the second recorded payment (Student ID 20261324) arrives, does not match the record fixture, and offers Refund |
 | ![Refunded](docs/screenshots/registrar-refunded.png) | After **Refund**: Paid row and Cancelled mismatch row |
 | ![Evidence](docs/screenshots/evidence.png) | Fiber evidence (top): channel, full funding outpoint, funding states, latencies, wallets at start, real vs mocked |
@@ -107,31 +107,32 @@ Testnet keys stay in `.fnn/nodeA|nodeB/ckb/key` (git-ignored, mode 0600). As `fn
 
 | Item | Value (the run stored in `trace.json`) |
 |---|---|
-| Nodes | two fnn nodes on chain `testnet` with fresh wallets (binary version is not part of the trace — see the line below the table) |
-| Parent node pubkey | `03c78acbe05f1644fd5ad727cd5596d6e0014532c09581370176f1355f3d213ba4` |
-| Registrar node pubkey | `025a716c53b74bd41fea5e10ec5151918a4b0727b18803869fbc7adfd08cd32d5c` |
-| Channel | `0xbf51ed698ea117ee979a303e6fc19acf072b22d97e5bc031a740356d7e0cec7f` |
-| Funding outpoint | `0xe72712adcdf693dfb7124b6f5c352c09b4894e29a436172a68690da054f5a0fb00000000` |
-| Channel ready | observed `ChannelReady` at **51,111 ms** from just before the `open_channel` call (opened 13:30:12.209 KST, ready timestamp 13:31:03.328 KST → their difference is 51,119 ms, which is what the terminal prints; the 8 ms gap is two separate clock reads). Recorded states: NegotiatingFunding @ 5 ms → CollaboratingFundingTx @ 3.011 s → AwaitingTxSignatures @ 6.013 s → ChannelReady @ 51.111 s (3 s poll, so AwaitingChannelReady may not be sampled) |
-| Lock latency | 732 ms from just before `send_payment` to the first poll showing `Received` (the cancelled payment took 705 ms) |
-| Settle latency | 704 ms from `settle_invoice` to the first poll showing `Paid` |
-| Cancel latency | 1 ms from `cancel_invoice` to the first poll showing `Cancelled`; held TLC back to its pre-payment baseline 703 ms after the cancel call; payer balance shortfall 0 shannon |
-| Payment hashes | `0x226560fcde46ea27e9bb5ef4a3c56af433fc22f13998596537361f9f16bd3a56` (settled), `0xb0edddcf4a4866a5ac553ec9f6db8d3121d43bc84058432d6c79d32a4647ad1b` (cancelled) |
-| Wallets at start (`evidence.startBalancesCkb`) | parent 9,499 CKB · registrar 9,899 CKB (same wallets as one 10,000 CKB faucet claim each; an earlier channel on them had used 500/100 CKB) |
-| Confirmation deadline | invoice expiry 3,600 s from issuance (`evidence.invoiceExpirySec`, `evidence.invoiceIssuedAt`, `deadlineIso`: issued 13:31:03 KST, deadline 14:31:03 KST — the same value the page shows) |
-| Per-payment TLC check | `evidence.scenarios[i].offeredTlcBefore` → `offeredTlcHeld`: expected +1 CKB exactly; mismatch fails the run |
+| Nodes | two fnn nodes on chain `testnet`, wallets funded by one 10,000 CKB faucet claim each (balances at run start are in the row below; binary version is not part of the trace) |
+| Parent node pubkey | `03a4607f1e6200ca20c86556a6de1684c97486c1d627dbddbceb72d27403e1c0a5` |
+| Registrar node pubkey | `03976484c15369155f46f211062d957530756fabc01ba4de86b523d093ee5df8d2` |
+| Channel | `0x6d7762cc416bb4e1a5ae578a00d1469a377ad89426466e4607e653534fc7edff` |
+| Funding outpoint | `0x1dbb6b53a7ff6ce0f67fd9670fc55de0bd46c4b03d10e18b5fccc399222323a800000000` |
+| Channel ready | observed `ChannelReady` at **96,123 ms** from just before the `open_channel` call (opened 13:49:06.598 KST, ready timestamp 13:50:42.725 KST → their difference is 96,127 ms, which is what the terminal prints; the 4 ms gap is two separate clock reads). Recorded states: NegotiatingFunding @ 23 ms → CollaboratingFundingTx @ 3.029 s → AwaitingTxSignatures @ 9.037 s → ChannelReady @ 96.123 s (3 s poll, so AwaitingChannelReady may not be sampled) |
+| Lock latency | 712 ms from just before `send_payment` to the first poll showing `Received` (the cancelled payment took 707 ms) |
+| Settle latency | 725 ms from `settle_invoice` to the first poll showing `Paid` |
+| Cancel latency | 4 ms from `cancel_invoice` to the first poll showing `Cancelled`; held TLC back to its pre-payment baseline 707 ms after the cancel call; payer balance shortfall 0 shannon |
+| Payment hashes | `0xaf56bab0b276e290c8f4a63f990f2b6638ed511a56ebf39fc03ad71c5adfbc03` (settled), `0x4ea3fa2f0f89d586f2b666bbb8583a01cc15b4660910d964677ac989cba2dbb4` (cancelled) |
+| Wallets at start (`evidence.startBalancesCkb`) | parent 10,000 CKB · registrar 10,000 CKB (one 10,000 CKB faucet claim each; fresh wallets) |
+| Confirmation deadline | each invoice carries its own 3,600 s `expiry` (`evidence.invoiceExpirySec`); `evidence.scenarios[i].invoiceIssuedAt` / `invoiceDeadlineIso` hold each invoice's window; the page shows the first invoice's deadline (`deadlineIso`: issued 13:50:42 KST, deadline 14:50:42 KST) |
+| Per-payment TLC check | `evidence.scenarios[i].offeredTlcBefore` → `offeredTlcHeld` → `offeredTlcAfter`: +1 CKB exactly, then back to baseline; mismatch fails the run. Sanitized before/held/after snapshots for both nodes are in `evidence.channelSnapshots` |
+| Settled balance check | settle asserts payer debit = 1 CKB and registrar credit = 1 CKB (`payerLocalBefore`→`payerLocalAfter`, `registrarLocalBefore`→`registrarLocalAfter`); cancel asserts both unchanged (shortfall 0 shannon) |
 
-**External records (not part of `trace.json`).** Binary: `fnn Fiber v0.11.0-rc2 (b6f722f 2026-12-02)` from `fnn --version` (setup pins the sha256 of the x86_64-linux v0.11.0-rc2 binary). Faucet claims (Pudge faucet, explorer): parent `0x27a9f14de0234e7d762fe480386d5dfb07e99bd68e770a0b50e6eb9795810652` (https://pudge.explorer.nervos.org/transaction/0x27a9f14de0234e7d762fe480386d5dfb07e99bd68e770a0b50e6eb9795810652) and registrar `0x186f06d8773e983c27b978ac8e90195a5f5426b677c187472d438f83d3afab5d` (https://pudge.explorer.nervos.org/transaction/0x186f06d8773e983c27b978ac8e90195a5f5426b677c187472d438f83d3afab5d).
+**External records (not part of `trace.json`).** Binary: `fnn Fiber v0.11.0-rc2 (b6f722f 2026-12-02)` from `fnn --version` (setup pins the sha256 of the x86_64-linux v0.11.0-rc2 binary). Faucet claims (Pudge faucet, explorer): parent `0x44cc176809232ba07ddc145fd822eba19973ff630875457edf7aa84c87c12364` (https://pudge.explorer.nervos.org/transaction/0x44cc176809232ba07ddc145fd822eba19973ff630875457edf7aa84c87c12364) and registrar `0xcd2e165019610467be1b2ffd787757aa2351b42c91c548acae831b55cc5d99e5` (https://pudge.explorer.nervos.org/transaction/0xcd2e165019610467be1b2ffd787757aa2351b42c91c548acae831b55cc5d99e5).
 
 **Measurement definitions.** Lock = from immediately before the `send_payment` call to the first `get_invoice` poll showing `Received` (0.7 s poll resolution). Settle = from the `settle_invoice` call to the first `get_invoice` poll showing `Paid`; the TLC-return check runs afterwards and is not included. Cancel = from the `cancel_invoice` call to the first `get_invoice` poll showing `Cancelled`. TLC clearance = from immediately before the `cancel_invoice` call to the first `list_channels` poll where `offered_tlc_balance` is back to its pre-payment baseline (exact equality). Channel ready = from immediately before `open_channel` to the `ChannelReady` poll. Because the polls run every 0.7 s, each latency carries that resolution.
 
-RPC call log: `trace.json` `rpc[]` (each entry tagged `parent` or `registrar`, with summarised params/result and latency; 8 money/channel calls and 40 state polls in this run). Channel snapshots: `evidence.channelStates`, `evidence.scenarios` (including per-payment offered TLC before/held). The recorded run is shown in the video (`docs/video/run.log` and the terminal frame).
+RPC call log: `trace.json` `rpc[]` (each entry tagged `parent` or `registrar`, with summarised params/result and latency; 8 money/channel calls and 62 state polls in this run). Channel snapshots: `evidence.channelStates`, `evidence.scenarios` (including per-payment offered TLC before/held). The recorded run is shown in the video (`docs/video/run.log` and the terminal frame).
 
 ## Limitations we state rather than hide
 
 - Two nodes run on one host for the demo; production would put the university node behind a public address or an LSP, and browsers would reach it over WSS.
 - The KRW leg is simulated: Hanpun does not yet integrate a licensed fiat on-ramp, so "exact amount" is proven in the network asset, not in KRW settlement at a bank.
-- Channel funding is the slow part (51 s on testnet in this run, including on-chain confirmation). A real deployment keeps a standing channel and only the payment path is on the critical 1-second path.
+- Channel funding is the slow part (96 s on testnet in this run, including on-chain confirmation). A real deployment keeps a standing channel. On the recorded direct testnet channel, payment submitted → held was 0.712 s and registrar confirm → settled was 0.725 s; total time including the registrar's review is not sub-second and depends on the registrar.
 - The recorded latencies come from a 0.7 s state-poll loop, so they carry ±0.7 s resolution against the true protocol time; the numbers shown are the measured poll-to-poll values.
 - The hosted page replays the recorded run; step animation is paced for readability, while every displayed latency, hash, channel id and outpoint is the recorded value from `trace.json`. The receipt's settlement time is derived from the recorded outcome latency and marked `≈`.
 - The hosted page is a recorded-run replay, not a live payment page. Expiry handling follows the Fiber hold-invoice rule (an expired invoice cannot be settled), but the recorded run completed inside its 3,600 s window and does not exercise expiry.

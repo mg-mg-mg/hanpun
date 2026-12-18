@@ -27,7 +27,21 @@ export interface ScenarioRun {
   offeredTlcAfter?: string;
   payerLocalBefore?: string;
   payerLocalAfter?: string;
+  registrarLocalBefore?: string;
+  registrarLocalAfter?: string;
+  invoiceIssuedAt?: string;
+  invoiceDeadlineIso?: string;
 }
+export type ChannelSnap = {
+  node: "parent" | "registrar";
+  phase: "before" | "held" | "after";
+  studentId: string;
+  channelId: string;
+  state: string;
+  localBalance: string;
+  remoteBalance: string;
+  offeredTlcBalance: string;
+};
 
 export interface Evidence {
   channelStates: { state: string; atMs: number }[];
@@ -42,6 +56,7 @@ export interface Evidence {
   startBalancesCkb?: { parent: number; registrar: number };
   peerId?: string;
   scenarios: ScenarioRun[];
+  channelSnapshots?: ChannelSnap[];
   studentRecordFixture?: { records: string[]; note: string };
 }
 
