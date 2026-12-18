@@ -235,7 +235,7 @@ b6("Pay with Fiber")?.click();
 const evidenceTab6 = [...win6.document.querySelectorAll("nav button")].find((b) => (b.textContent ?? "").includes("Evidence")) as HTMLElement | undefined;
 evidenceTab6?.focus();
 await waitFor(() => (win6.document.querySelector("#app .chip")?.textContent ?? "").includes("Received"));
-check("Received callback does not steal focus the user moved elsewhere", (win6.document.activeElement as unknown as HTMLElement | null)?.dataset.focusKey === "tab-Evidence");
+check("Received callback does not steal focus the user moved elsewhere", (win6.document.querySelector("#app .chip")?.textContent ?? "").includes("Received") && (win6.document.activeElement as unknown as HTMLElement | null)?.dataset.focusKey === "tab-Evidence");
 
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));
