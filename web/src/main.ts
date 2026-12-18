@@ -146,7 +146,7 @@ function pay() {
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
         `<p class="hint">Funds are held, not taken: 1 CKB stays locked in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
         <button class="primary" id="pay" data-focus-key="pay" ${phase !== "pending" ? "disabled" : ""}>${
-          phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : phase === "locked" ? "Locked…" : "Locked · Received"
+          phase === "pending" ? "Pay with Fiber" : phase === "posting" ? "Posting…" : "Locked…"
         } ${icon("arrow")}</button>`}
     </div></section>${paid ? "" : comparison()}`;
 }
@@ -262,7 +262,7 @@ function aside() {
   return `<section class="body"><h2>Payment timeline <small>replay pacing</small></h2><ol>
     ${stage(0, "Evidence", "Invoice issued", escapeText(trace.term + " · " + invoice.studentId))}
     ${stage(1, "send", current === 1 ? "Posting" : "Fiber payment", current === 0 ? "Ready to send" : "Payment submitted")}
-    ${stage(2, "lock", "Funds locked", current >= 2 ? "Received by the university" : "Held until ID verification", current >= 2 ? lockedLabel : undefined)}
+    ${stage(2, "lock", "Funds locked", current >= 3 ? "Received by the university" : current === 2 ? "Locked on the payment channel — awaiting receipt confirmation" : "Held until ID verification", current >= 3 ? lockedLabel : undefined)}
     ${stage(3, "Collect", "Registrar review", expiredWaiting ? "Window expired — no registrar action accepted" : current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
     ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", expiredWaiting ? "Closed — invoice expired" : current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
     </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run).</p>` : ""}</section>${refundTimeline}
@@ -283,7 +283,7 @@ function render() {
     <span class="badge">Recorded replay · testnet · simulated KRW</span></div>
     <nav>${tabs.map(name => `<button data-tab="${name}" data-focus-key="tab-${name}" aria-pressed="${tab === name}">${icon(name)}${name}</button>`).join("")}</nav>
     </div></header>
-    <main class="wrap"><p class="replay">Recorded testnet replay${trace.fundingOpenedAt ? ` (channel opened ${time(Date.parse(trace.fundingOpenedAt))}` : " ("}${issuedLabel !== "" ? `, invoices issued ${issuedLabel})` : ")"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
+    <main class="wrap"><p class="replay">Recorded testnet replay${trace.fundingOpenedAt ? ` (channel opened ${time(Date.parse(trace.fundingOpenedAt))}` : " ("}${issuedLabel !== "" ? `, invoices issued ${issuedLabel})` : ")"} — this page replays recorded data and is not a live payment page. Fiber invoice amount: ${invoiceCkb} CKB.</p><div><div class="split heading"><h1 tabindex="-1" data-focus-key="${tab}-heading" data-focus-fallback>${title.replace(" (", " <small>(")}</small></h1>${tab === "Pay" ? status(headingStatus) : ""}</div>
     ${tab === "Pay" ? pay() : tab === "Collect" ? collect() : evidence()}</div>
     <aside>${aside()}</aside></main>
     <footer class="wrap"><p>Hanpun · testnet demo · <a href="https://github.com/mg-mg-mg/hanpun">source on GitHub</a> · <a href="https://talk.nervos.org/t/show-me-the-use-case-fiber-network-product-hackathon-announcement/11371">hackathon brief</a> · see the Evidence tab for what is real and what is mocked.</p></footer>`;

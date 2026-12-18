@@ -411,6 +411,7 @@ async function main(): Promise<void> {
   const previous = await readFunding(fundingPath);
 
   const procs: Subprocess[] = [];
+  let liveInvoiceHash: string | undefined;
   const stopAll = async () => {
     for (const proc of procs) {
       proc.kill();
@@ -515,6 +516,13 @@ async function main(): Promise<void> {
           r.channel_id !== p.channel_id || r.channel_outpoint !== p.channel_outpoint) {
         throw new Error(
           `bilateral channel check failed: ready channel(s) parent=[${readyChannels.map((item) => `${item.channel_id.slice(0, 10)}…`).join(", ")}] registrar=[${registrarReady.map((item) => `${item.channel_id.slice(0, 10)}…`).join(", ")}]; both peers must have exactly one ChannelReady channel with the same channel ID and outpoint`,
+        );
+      }
+      const parentHeld = BigInt(p.offered_tlc_balance);
+      const registrarHeld = BigInt(r.offered_tlc_balance);
+      if (parentHeld !== 0n || registrarHeld !== 0n) {
+        throw new Error(
+          `channel ${p.channel_id.slice(0, 10)}… already has unresolved offered TLC (parent ${parentHeld.toString()} shannons, registrar ${registrarHeld.toString()} shannons) from an earlier hold that was neither settled nor cancelled. Cancel that invoice with cancel_invoice (payment_hash from the earlier run) or wait for its 3,600 s expiry before reusing this channel; to open a fresh channel instead run --reset-channel-state --fresh-channel --ack-funds-stranded (CKB locked in the old channel is not recovered).`,
         );
       }
     }
@@ -667,6 +675,9 @@ async function main(): Promise<void> {
       const baselineThis = BigInt(before.offered_tlc_balance);
       const regLocalBefore = BigInt(regBefore.local_balance);
       const regOfferedBefore = BigInt(regBefore.offered_tlc_balance);
+      if (baselineThis !== 0n || regOfferedBefore !== 0n) {
+        throw new Error(`channel ${channelId.slice(0, 10)}… has unresolved offered TLC before payment ${plan.studentId} (parent ${baselineThis.toString()}, registrar ${regOfferedBefore.toString()}) — an earlier hold was not resolved; cancel it or wait for expiry before re-running`);
+      }
       channelSnapshots.push(snap("parent", "before", plan.studentId, before), snap("registrar", "before", plan.studentId, regBefore));
       if (outcome === "cancel") {
         payerLocalBeforeCancel = payerLocalBefore;
@@ -676,6 +687,7 @@ async function main(): Promise<void> {
       }
       const sendStarted = Date.now();
       await a.call("send_payment", [{ invoice: invoiceAddress }]);
+      liveInvoiceHash = hash;
       await waitInvoiceStatus(b, hash, "Received", 30_000);
       const lockMs = Date.now() - sendStarted; // send_payment 호출 직전 → Received 관측까지
       const arrivedIso = now();
@@ -710,6 +722,7 @@ async function main(): Promise<void> {
         await b.call("cancel_invoice", [{ payment_hash: hash }]);
         await waitInvoiceStatus(b, hash, "Cancelled", 20_000);
       }
+      liveInvoiceHash = undefined;
       // 계약 결과 관측(Paid/Cancelled)까지만 잰다. 채널 TLC 해소 확인은 이 뒤에 따로 한다.
       const outcomeMs = Date.now() - outcomeStarted;
       console.log(plan.studentId, outcome, "lock", lockMs, "ms", "outcome", outcomeMs, "ms");
@@ -871,6 +884,21 @@ async function main(): Promise<void> {
     );
     console.log("trace written", "trace.json");
     console.log("lock", match?.lockMs, "ms · settle", match?.outcomeMs, "ms · cancel→TLC cleared", tlcClearedMs, "ms");
+  } catch (error) {
+    if (liveInvoiceHash !== undefined) {
+      try {
+        await b.call("cancel_invoice", [{ payment_hash: liveInvoiceHash }]);
+        console.log("cleanup: cancelled held invoice", liveInvoiceHash, "after failure — held funds returned to the payer");
+      } catch (cleanupError) {
+        console.log(
+          "cleanup FAILED for held invoice",
+          liveInvoiceHash,
+          "— cancel it with cancel_invoice (payment_hash above) or wait for its expiry before reusing this channel:",
+          String(cleanupError),
+        );
+      }
+    }
+    throw error;
   } finally {
     await stopAll();
   }

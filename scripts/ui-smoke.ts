@@ -3,7 +3,7 @@
 import { Window } from "happy-dom";
 import { readFileSync } from "node:fs";
 
-type TraceShape = { channelId: string; fundingConfirmMs: number; nowIso: string; evidence: { offeredTlcClearedMs: number; scenarios: { lockMs: number; invoiceDeadlineIso?: string }[] } };
+type TraceShape = { channelId: string; fundingConfirmMs: number; nowIso: string; payments?: { amountKrw?: number }[]; evidence: { offeredTlcClearedMs: number; scenarios: { lockMs: number; invoiceDeadlineIso?: string; hash?: string }[] } };
 const traceJson = JSON.parse(readFileSync(new URL("../trace.json", import.meta.url), "utf8")) as TraceShape;
 const html = readFileSync(new URL("../web/dist/hanpun.html", import.meta.url), "utf8");
 const win = new Window({ url: "https://hanpun.local/" });
@@ -76,7 +76,9 @@ check("Refund cancels the mismatched payment", text().includes("Cancelled") && t
 check("Refund timeline shows the mismatch payment and exact shortfall", text().includes("Refund timeline") && text().includes("Hold cancelled — funds returned") && text().includes("shortfall 0 shannon"));
 const mismatchLock = traceJson.evidence.scenarios[1]?.lockMs ?? 0;
 check("Refund timeline shows recorded timings", text().includes(`${mismatchLock / 1000} s after payment`) && text().includes(`${traceJson.evidence.offeredTlcClearedMs / 1000} s`));
-check("Refund shows a dedicated second-payment refund receipt with hash, amount and shortfall", text().includes("Refund receipt") && text().includes("Cancelled — full amount returned") && text().includes("shortfall 0 shannon"));
+const mismatchHash = traceJson.evidence.scenarios[1]?.hash ?? "";
+const mismatchKrw = (traceJson.payments?.[1]?.amountKrw ?? 0).toLocaleString("en-US");
+check("Refund shows a dedicated second-payment refund receipt with its hash, amount and shortfall", mismatchHash !== "" && text().includes("Refund receipt") && text().includes(mismatchHash) && text().includes(mismatchKrw) && text().includes("Cancelled — full amount returned") && text().includes("shortfall 0 shannon"));
 
 await click("Evidence");
 check("Evidence shows channel id", text().includes(traceJson.channelId));
@@ -180,13 +182,11 @@ b4("Record second arrival")?.click();
 await wait(150);
 const between4 = (d2 - nowIsoMs) - 300;
 clock4 = between4;
-await wait(800);
-const refundAvailable4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") !== undefined;
+const refundAvailable4 = await waitFor(() => [...win4.document.querySelectorAll("#app button")].some((b) => (b.textContent ?? "").trim() === "Refund") && t4().includes("Record second arrival") === false);
 const past4 = (d2 - nowIsoMs) + 600;
 clock4 = past4;
-await wait(900);
-const refundGone4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") === undefined;
-check("Crossing the second invoice deadline removes the stale Refund control and closes the refund timeline", refundAvailable4 && refundGone4 && t4().includes("Registrar action closed") && t4().includes("Deadline passed"));
+const refundGone4 = await waitFor(() => [...win4.document.querySelectorAll("#app button")].some((b) => (b.textContent ?? "").trim() === "Refund") === false && t4().includes("Registrar action closed") && t4().includes("Deadline passed"));
+check("Crossing the second invoice deadline removes the stale Refund control and closes the refund timeline", refundAvailable4 && refundGone4);
 
 // 연장 중 만료: 결제 클릭 직후 기한이 지나면 재생 콜백을 멈추고 만료 상태로 돌아가야 한다(Posting/Locked와 만료 문구가 겹치지 않음).
 const win5 = new Window({ url: "https://hanpun.local/" });
