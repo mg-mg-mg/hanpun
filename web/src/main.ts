@@ -141,7 +141,7 @@ function pay() {
       ${paid ? receipt : row("Due date (납기)", due())}</dl>
       ${paid ? `<p class="success">${icon("shield")}Registration confirmed · exact amount received</p>` :
         expiredNow() ? `<button class="primary" disabled data-focus-key="pay">Expired — window closed</button>
-        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run.</p>` :
+        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run. Before paying a new invoice, ask the registrar to confirm the old invoice shows Cancelled/Expired (or check offered TLC is back to baseline in Evidence) so the earlier hold is not left open.</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
         `<p class="hint">When you press Pay with Fiber, 1 CKB is locked (held, not taken) in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
@@ -177,7 +177,7 @@ function collect() {
         <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched (test record fixture)" : "ID mismatch (not in registrar's record fixture)"}</p>
         ${state === "cancelled" ? "<p>Full amount returned to the parent in seconds</p>" :
           state === "paid" ? '<button data-tab="Pay" data-focus-key="goto-receipt">View receipt</button>' :
-          state === "expired" ? "<p>Deadline passed — this invoice expired, so confirmation is closed. The registrar can ask the parent to pay a newly issued invoice for this term (re-issuing is not exercised in this recorded run).</p>" :
+          state === "expired" ? "<p>Deadline passed — this invoice expired, so confirmation is closed. The registrar can ask the parent to pay a newly issued invoice for this term (re-issuing is not exercised in this recorded run). Confirm the old invoice shows Cancelled/Expired and offered TLC is back to baseline before the parent pays again.</p>" :
           `<button data-action="${index}" data-focus-key="action-${index}" class="${match ? "primary" : ""}" ${base !== "waiting" ? "disabled" : ""}>${match ? "Confirm registration" : "Refund"}</button>`}
         </article>`;
     }).join("");
@@ -265,7 +265,7 @@ function aside() {
     ${stage(2, "lock", "Funds locked", current >= 3 ? "Received by the university" : current === 2 ? "Locked on the payment channel — awaiting receipt confirmation" : "Held until ID verification", current >= 3 ? lockedLabel : undefined)}
     ${stage(3, "Collect", "Registrar review", expiredWaiting ? "Window expired — no registrar action accepted" : current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
     ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", expiredWaiting ? "Closed — invoice expired" : current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
-    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run).</p>` : ""}</section>${refundTimeline}
+    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run). Before repaying, confirm the old invoice shows Cancelled/Expired and the channel's offered TLC is back to baseline.</p>` : ""}</section>${refundTimeline}
     <section class="body network"><h2>${icon("network")}Fiber network</h2>
     <dl>${row("Network", "CKB Testnet")}${row("Channel ID", `<code>${short(trace.channelId)}</code>`)}</dl>
     <button data-tab="Evidence" data-focus-key="goto-evidence">View evidence ${icon("arrow")}</button></section>`;
@@ -327,10 +327,11 @@ app.addEventListener("click", async event => {
         if (tab !== "Evidence") render();
         return;
       }
+      const activeBefore = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.focusKey : undefined;
       phase = step.phase;
       if (tab !== "Evidence") render();
-      // 유입 후 다음 동작(Review as registrar)으로 키보드 포커스를 옴긴다.
-      if (step.phase === "waiting" && tab === "Pay") app.querySelector<HTMLElement>('[data-focus-key="goto-collect"]')?.focus({ preventScroll: true });
+      // 유입 후 다음 동작(Review as registrar)으로 키보드 포커스를 옴긴다 — 단, 사용자가 다른 곳으로 옴겼으면 가로채지 않는다.
+      if (step.phase === "waiting" && tab === "Pay" && activeBefore === "Pay-heading") app.querySelector<HTMLElement>('[data-focus-key="goto-collect"]')?.focus({ preventScroll: true });
     });
   } else if (button.dataset.arrive !== undefined && phase === "paid" && !expiredOf(1)) {
     secondShown = true;

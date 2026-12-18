@@ -216,6 +216,27 @@ const chip5 = win5.document.querySelector("#app .chip")?.textContent ?? "";
 const labels5 = [...win5.document.querySelectorAll("#app button")].map((b) => (b.textContent ?? "").trim()).join(" | ");
 check("Deadline during payment replay stops the replay and shows the expired state", chip5.includes("Expired") && t5().includes("Expired — window closed") && !t5().includes("Posting") && !labels5.includes("Locked"));
 
+// 유입 콜백은 사용자가 옴긴 포커스를 가로채지 않아야 한다.
+const win6 = new Window({ url: "https://hanpun.local/" });
+for (const key of ["document", "window", "location", "navigator", "Event", "MouseEvent", "HTMLElement", "Node", "Element", "CustomEvent", "performance", "requestAnimationFrame", "setTimeout", "clearTimeout", "URL"]) {
+  const value = (win6 as unknown as Record<string, unknown>)[key];
+  if (value !== undefined) g[key] = value;
+}
+win6.performance.now = () => 0;
+win6.document.write(html);
+for (const script of [...win6.document.querySelectorAll("script")]) {
+  const code = script.textContent ?? "";
+  if (code.trim().length === 0) continue;
+  new Function(code)();
+}
+const b6 = (label: string) => [...win6.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").includes(label)) as HTMLElement | undefined;
+await wait(200);
+b6("Pay with Fiber")?.click();
+const evidenceTab6 = [...win6.document.querySelectorAll("nav button")].find((b) => (b.textContent ?? "").includes("Evidence")) as HTMLElement | undefined;
+evidenceTab6?.focus();
+await waitFor(() => (win6.document.querySelector("#app .chip")?.textContent ?? "").includes("Received"));
+check("Received callback does not steal focus the user moved elsewhere", (win6.document.activeElement as unknown as HTMLElement | null)?.dataset.focusKey === "tab-Evidence");
+
 if (failures.length > 0) {
   console.error(`SMOKE FAILED (${failures.length}):`, failures.join("; "));
   process.exit(1);
