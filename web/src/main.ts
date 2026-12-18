@@ -78,7 +78,7 @@ function comparison() {
     <div><h3>${icon("Collect")}Bank-wire notices (examples)</h3>
     <p>+7% buffer required (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
     <div><h3>${icon("bolt")}Hanpun (testnet run)</h3>
-    <p>Exact amount in CKB (KRW display fixture)</p><p>Held in 0.732 s (recorded)</p><p>Cancelled &amp; TLC released in 0.703 s</p></div>
+    <p>Exact amount in CKB (KRW display fixture)</p><p>Held in ${seconds(trace.evidence.scenarios[0]?.lockMs ?? 0)} (recorded)</p><p>Cancelled &amp; TLC released in ${seconds(trace.evidence.offeredTlcClearedMs)}</p></div>
     <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
   </section>`;
 }
