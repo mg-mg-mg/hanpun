@@ -348,9 +348,15 @@ async function main(): Promise<void> {
   if (resetState) {
     if (!freshChannelFlag) throw new Error("--reset-channel-state must be paired with --fresh-channel (it archives channel state so a new channel can be opened)");
     const fundingFile = join(ROOT, ".fnn/funding.json");
-    if (existsSync(fundingFile) && !process.argv.includes("--force-reset-state")) {
+    const fundedRecord = existsSync(fundingFile);
+    if (fundedRecord && !process.argv.includes("--force-reset-state")) {
       throw new Error(
         ".fnn/funding.json records an existing channel (normally a completed opening) — reset is for interrupted/missing-record state only. Pass --force-reset-state as well if you really want to archive it.",
+      );
+    }
+    if (fundedRecord && !process.argv.includes("--ack-funds-stranded")) {
+      throw new Error(
+        "WARNING: .fnn/funding.json records a channel, and this reset does NOT recover any CKB still locked in it — the funds stay in the archived node state (fiber.bak-*) and need that old state to close or recover. Re-run with --force-reset-state --ack-funds-stranded to confirm you accept that stranded capacity.",
       );
     }
     const stamp = Date.now();
@@ -362,8 +368,16 @@ async function main(): Promise<void> {
         console.log("archived", dir, "→", backup);
       }
     }
+    if (fundedRecord) {
+      // 자금이 걸린 채널 기록은 지우지 않고 보관한다(나중에 archive된 노드 상태로 복구할 수 있도록).
+      const fundingBackup = join(ROOT, ".fnn", `funding.bak-${stamp}.json`);
+      await rename(fundingFile, fundingBackup);
+      console.log("archived funding record", fundingFile, "→", fundingBackup);
+      console.log("WARNING: CKB locked in the previous channel is not recovered by this reset — it remains in the archived node state (fiber.bak-*) and needs that old state to close or recover");
+    } else {
+      await rm(fundingFile, { force: true });
+    }
     await rm(join(ROOT, ".fnn/identity.json"), { force: true });
-    await rm(fundingFile, { force: true });
     console.log("channel state reset — new node identity, wallet keys in ckb/ kept");
   }
 
@@ -450,7 +464,7 @@ async function main(): Promise<void> {
     const unfinishedRegistrar = registrarAllChannels.filter((item) => item.state.state_name !== "ChannelReady");
     if (unfinishedPayer.length > 0 || unfinishedRegistrar.length > 0) {
       throw new Error(
-        `unfinished channel(s) from an interrupted attempt — ${describe("parent", unfinishedPayer)}; ${describe("registrar", unfinishedRegistrar)}. Wait for completion, or run \`bun run scenario --reset-channel-state --fresh-channel\` to archive both node channel databases (fiber.bak-*) and open a new channel from the same wallet keys.`,
+        `unfinished channel(s) from an interrupted attempt — ${describe("parent", unfinishedPayer)}; ${describe("registrar", unfinishedRegistrar)}. Wait for completion, or run \`bun run scenario --reset-channel-state --fresh-channel\` to archive both node channel databases (fiber.bak-*) and open a new channel from the same wallet keys (if .fnn/funding.json records a channel, add --force-reset-state --ack-funds-stranded; archived channel funds are not recovered).`,
       );
     }
     const readyChannels = payerAllChannels.filter(
@@ -461,13 +475,13 @@ async function main(): Promise<void> {
     );
     if (fresh && (payerAllChannels.length > 0 || registrarAllChannels.length > 0)) {
       throw new Error(
-        `--fresh-channel needs nodes with no channels (parent has ${payerAllChannels.length}, registrar has ${registrarAllChannels.length}). Run without it to reuse the existing channel, or add --reset-channel-state to archive the channel databases first.`,
+        `--fresh-channel needs nodes with no channels (parent has ${payerAllChannels.length}, registrar has ${registrarAllChannels.length}). Run without it to reuse the existing channel, or add --reset-channel-state to archive the channel databases first (with --force-reset-state --ack-funds-stranded if .fnn/funding.json records a channel).`,
       );
     }
     const reuse = !fresh && readyChannels.length > 0;
     if (!fresh && !reuse && (payerAllChannels.length > 0 || registrarAllChannels.length > 0)) {
       throw new Error(
-        `channel(s) exist but none is a ready channel with the registrar peer (${describe("parent", payerAllChannels)}; ${describe("registrar", registrarAllChannels)}) — run --reset-channel-state --fresh-channel to start from archived channel databases.`,
+        `channel(s) exist but none is a ready channel with the registrar peer (${describe("parent", payerAllChannels)}; ${describe("registrar", registrarAllChannels)}) — run --reset-channel-state --fresh-channel to start from archived channel databases (with --force-reset-state --ack-funds-stranded if .fnn/funding.json records a channel).`,
       );
     }
     if (reuse) {
@@ -502,7 +516,7 @@ async function main(): Promise<void> {
       channel = readyChannels[0] as ChannelView;
       if (previous === undefined || previous.channelId !== channel.channel_id || previous.outpoint !== channel.channel_outpoint) {
         throw new Error(
-          `a ChannelReady channel ${channel.channel_id.slice(0, 10)}… exists on both nodes but .fnn/funding.json has no matching opening record (an opening was interrupted before the record was written) — run \`bun run scenario --reset-channel-state --fresh-channel\` to archive the channel databases and record a new opening`,
+          `a ChannelReady channel ${channel.channel_id.slice(0, 10)}… exists on both nodes but .fnn/funding.json has no matching opening record (an opening was interrupted before the record was written) — run \`bun run scenario --reset-channel-state --fresh-channel --force-reset-state --ack-funds-stranded\` to archive the channel databases and record a new opening`,
         );
       }
       channelStates = previous.states;
@@ -540,7 +554,7 @@ async function main(): Promise<void> {
     } else {
       if (previous === undefined || previous.channelId !== channelId || previous.outpoint !== fundingOutpoint) {
         throw new Error(
-          `reusing channel ${channelId.slice(0, 10)}… but .fnn/funding.json has no matching funding record and outpoint — run \`bun run scenario --reset-channel-state --fresh-channel\` to archive the channel databases and record a new opening`,
+          `reusing channel ${channelId.slice(0, 10)}… but .fnn/funding.json has no matching funding record and outpoint — run \`bun run scenario --reset-channel-state --fresh-channel --force-reset-state --ack-funds-stranded\` to archive the channel databases and record a new opening`,
         );
       }
       fundingConfirmMs = previous.confirmMs;
@@ -597,7 +611,7 @@ async function main(): Promise<void> {
     let cancelledAtMs: number | null = null;
     let firstInvoiceIssuedAt = 0;
     for (const plan of plans) {
-      const outcome = decideOutcome(plan.studentId); // 첫 RPC보다 먼저 학생 기록 대조로 결정한다
+      const outcome = decideOutcome(plan.studentId); // 청구서 발행 전에 학생 기록 대조로 결과를 정한다(채널 준비 RPC 이후)
       const matched = outcome === "settle";
       const preimage = toHex(random32());
       const hash = sha256Hex(Buffer.from(preimage.slice(2), "hex"));

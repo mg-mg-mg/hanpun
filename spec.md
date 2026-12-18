@@ -109,7 +109,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | Received | "결제가 도착했고, 학교 확인을 기다려요" | `send_payment` 후 청구서 상태 | 실측 0.7초 |
 | Paid | "등록 확정. 학교가 금액을 받았어요" | `settle_invoice`(preimage 공개) | 실측 |
 | Cancelled | "확인되지 않아 전액 반환했어요" | `cancel_invoice` | 기록 실행에서 검증(환불 차액 0 shannon) |
-| Expired | "납기 안에 확인되지 않아 정산 불가" | 만료 시 정산 불가(프로토콜 규칙) | hold invoice 문서 · 기록 실행에서는 만료를 돌려보이지 않음(호스팅 UI는 청구서별 기한 경과 시 확정·환불을 닫고 이 문구를 보여 준다) |
+| Expired | "납기 안에 확인되지 않아 정산 불가" | 만료 시 정산 불가(프로토콜 규칙) | hold invoice 문서 · 기록 실행에서는 만료를 돌려보이지 않음(호스팅 UI는 청구서별 기한 경과 시 확정·환불을 닫고, 새 청구서 재발행 안내를 보여 준다. 재발행 자체는 기록 실행에서 시험하지 않음) |
 
 ### 4.3 두 갈래 시나리오 (시연 대상)
 1. **정상 확정**: 청구서 발행 → 학부모 결제(정확액) → Received → 수납 담당자 학번 대조 → 담당자 `settle_invoice` → Paid. *실측: 채널 준비 후 결제~보유 0.708초, 확정 호출~`Paid` 0.705초(수납 담당자의 검토 시간은 포함하지 않음).*
@@ -161,7 +161,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 | 잠금 | payment → `Received` **708 ms** | `get_invoice` |
 | 정산 | `settle_invoice` → `Paid` **705 ms** | `get_invoice` |
 | 환불 | `cancel_invoice` → `Cancelled` **1 ms**, 미결 TLC 해소 **703 ms**, 잔액 차액 0 shannon | `list_channels` |
-| 청구서 만료 | 청구서마다 `expiry` 3,600초(화면에는 첫 청구서의 확인 기한을 표시; 두 번째 청구서 만료는 기록 실행에서 시험하지 않음) | `new_invoice` 파라미터 · `evidence.invoiceExpirySec` · `evidence.scenarios[i].invoiceDeadlineIso` |
+| 청구서 만료 | 청구서마다 `expiry` 3,600초(Pay 탭은 청구서 기한을 초 단위로 표시, Collect 탭은 청구서 행마다 별도의 `Confirm by`를 표시; 만료 UI는 스모크 테스트로 검사하고 기록 실행에서는 만료를 시도하지 않음) | `new_invoice` 파라미터 · `evidence.invoiceExpirySec` · `evidence.scenarios[i].invoiceDeadlineIso` |
 
 ## 9. 로드맵
 
@@ -173,7 +173,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
 ## 10. 완료 조건
 
 - [x] `bun run scenario`가 테스트넷에서 정산·취소 두 경로를 실제로 완료하고 `trace.json`을 남긴다. (2026-12-18 14:19 KST 실행, exit 0)
-- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 23개 검사 PASS)
+- [x] 호스팅 UI에서 trace를 재생해 5절 화면 3개가 모두 동작한다. (`bun run smoke` 26개 검사 PASS)
 - [x] 실제/목업 표가 README와 Evidence 화면에 있다.
 - [x] 제출문 8종이 `SUBMISSION.md`에 있다.
 - [x] 2분 57초(1080p) 나레이션 영상(`docs/video/hanpun-demo.mp4`)과 스크립트(`DEMO_SCRIPT.md`)가 있다.

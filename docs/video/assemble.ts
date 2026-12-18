@@ -63,8 +63,23 @@ async function cards(): Promise<void> {
       dt(join(FRAMES, "qsrc.txt"), 26, "0x596e70", "100", 1000, REG),
     ].join(","), "-frames:v", "1", join(FRAMES, "problem.png"),
   ]);
+  const rawLog = await readFile(join(ROOT, "run.log"), "utf8");
+  // 긴 경로 줄이 프레임 밖으로 잘리지 않도록 92자에서 줄바꿈한다(로그 내용은 그대로, 공백 위치 우선).
+  const wrapLog = (text: string, width = 92): string =>
+    text.trimEnd().split("\n").flatMap((line) => {
+      const out: string[] = [];
+      let rest = line;
+      while (rest.length > width) {
+        const space = rest.lastIndexOf(" ", width);
+        const cut = space > width * 0.5 ? space : width;
+        out.push(rest.slice(0, cut));
+        rest = rest.slice(cut).replace(/^ /, "");
+      }
+      out.push(rest);
+      return out;
+    }).join("\n") + "\n";
   await writeFile(join(FRAMES, "term-head.txt"), "Recorded run — bun run scenario · 18 Dec 2026, 14:18–14:19 KST (docs/video/run.log)");
-  await writeFile(join(FRAMES, "term.txt"), await readFile(join(ROOT, "run.log"), "utf8"));
+  await writeFile(join(FRAMES, "term.txt"), wrapLog(rawLog));
   await sh([
     "ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x0d1514:s=1920x1080",
     "-vf", [

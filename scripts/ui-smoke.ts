@@ -80,6 +80,7 @@ for (const key of ["document", "window", "location", "navigator", "Event", "Mous
   const value = (win2 as unknown as Record<string, unknown>)[key];
   if (value !== undefined) g[key] = value;
 }
+win2.performance.now = () => 0;
 win2.document.write(html);
 for (const script of [...win2.document.querySelectorAll("script")]) {
   const code = script.textContent ?? "";
@@ -90,12 +91,14 @@ win2.performance.now = () => 3_605_000;
 await wait(1_300);
 const text2 = win2.document.querySelector("#app")?.textContent ?? "";
 check("Expiry disables Pay and shows the expired window message", text2.includes("Expired — window closed") && text2.includes("Confirmation window expired"));
+check("Expired pay view offers a re-issue recovery instruction", text2.includes("Ask the registrar (university) to issue a new invoice"));
 const collectBtn2 = [...(win2.document.querySelectorAll("#app button"))].find((b) => (b.textContent ?? "").includes("Collect")) as HTMLElement | undefined;
 collectBtn2?.click();
 await wait(100);
 const text2c = win2.document.querySelector("#app")?.textContent ?? "";
 const labels2c = [...win2.document.querySelectorAll("#app button")].map((b) => b.textContent ?? "");
 check("Expired registrar view has no Confirm, Refund or arrival action", text2c.includes("Registrar") && !labels2c.some((l) => l.includes("Confirm registration") || l.includes("Refund") || l.includes("Record second arrival")));
+check("Expired registrar view explains the re-issue path", text2c.includes("Ask the registrar to issue a new invoice"));
 
 // Held-payment expiry smoke: pay → confirm → second arrival, then advance the clock to between the
 // first invoice's deadline and the second invoice's later deadline; Refund must still work.
@@ -104,6 +107,8 @@ for (const key of ["document", "window", "location", "navigator", "Event", "Mous
   const value = (win3 as unknown as Record<string, unknown>)[key];
   if (value !== undefined) g[key] = value;
 }
+let clock3 = 0;
+win3.performance.now = () => clock3;
 win3.document.write(html);
 for (const script of [...win3.document.querySelectorAll("script")]) {
   const code = script.textContent ?? "";
@@ -122,11 +127,11 @@ await wait(150);
 const d1 = Date.parse(traceJson.evidence.scenarios[0]?.invoiceDeadlineIso ?? "1970-01-01T00:00:00Z");
 const d2 = Date.parse(traceJson.evidence.scenarios[1]?.invoiceDeadlineIso ?? "1970-01-01T00:00:00Z");
 const nowIsoMs = Date.parse(traceJson.nowIso);
-const startNow3 = win3.performance.now();
-win3.performance.now = () => startNow3 + (d2 - nowIsoMs) - 300;
+clock3 = (d2 - nowIsoMs) - 300;
 await wait(150);
 b3("Collect")?.click();
 await wait(150);
+check("Collect lists each invoice's own Confirm by deadline with no single global Due date", t3().includes("Confirm by") && !t3().includes("Due date"));
 b3("Record second arrival")?.click();
 await wait(150);
 const refund3 = [...win3.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") as HTMLButtonElement | undefined;
@@ -143,6 +148,8 @@ for (const key of ["document", "window", "location", "navigator", "Event", "Mous
   const value = (win4 as unknown as Record<string, unknown>)[key];
   if (value !== undefined) g[key] = value;
 }
+let clock4 = 0;
+win4.performance.now = () => clock4;
 win4.document.write(html);
 for (const script of [...win4.document.querySelectorAll("script")]) {
   const code = script.textContent ?? "";
@@ -162,13 +169,12 @@ b4("Collect")?.click();
 await wait(150);
 b4("Record second arrival")?.click();
 await wait(150);
-const startNow4 = win4.performance.now();
 const between4 = (d2 - nowIsoMs) - 300;
-win4.performance.now = () => startNow4 + between4;
+clock4 = between4;
 await wait(800);
 const refundAvailable4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") !== undefined;
 const past4 = (d2 - nowIsoMs) + 600;
-win4.performance.now = () => startNow4 + past4;
+clock4 = past4;
 await wait(900);
 const refundGone4 = [...win4.document.querySelectorAll("#app button")].find((b) => (b.textContent ?? "").trim() === "Refund") === undefined;
 check("Crossing the second invoice deadline removes the stale Refund control and closes the refund timeline", refundAvailable4 && refundGone4 && t4().includes("Registrar action closed") && t4().includes("Deadline passed"));

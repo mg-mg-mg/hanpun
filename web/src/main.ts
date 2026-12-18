@@ -71,7 +71,8 @@ function icon(name: keyof typeof paths) {
 
 function due() {
   const days = koreaDay(deadline) - koreaDay(now());
-  return `<span class="due">${escapeText(trace.deadlineLabel)} <b>${now() >= deadline ? "Expired" : days ? "D-" + days : "D-Day"}</b></span>`;
+  const date = new Date(deadline).toLocaleDateString("en-GB", { timeZone: "Asia/Seoul", day: "numeric", month: "short", year: "numeric" });
+  return `<span class="due">${escapeText(`${date}, ${time(deadline)}`)} <b>${now() >= deadline ? "Expired" : days ? "D-" + days : "D-Day"}</b></span>`;
 }
 type StatusState = "pending" | Phase | "expired";
 const expiredNow = () => expiredOf(0);
@@ -105,7 +106,7 @@ function row(label: string, value: string) {
 function comparison() {
   return `<section class="compare">
     <div><h3>${icon("Collect")}Bank-wire notices (examples)</h3>
-    <p>+7% buffer required (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
+    <p>+7% buffer requested (SNU)</p><p>3–7 days to confirm (Ewha)</p><p>1 won short = not registered (SNU)</p></div>
     <div><h3>${icon("bolt")}Hanpun (testnet run)</h3>
     <p>Exact amount in CKB (KRW display fixture)</p><p>Held in ${seconds(trace.evidence.scenarios[0]?.lockMs ?? 0)} (recorded)</p><p>Cancelled &amp; TLC released in ${seconds(trace.evidence.offeredTlcClearedMs)}</p></div>
     <p class="note">Bank-wire lines quote the universities' own registration notices: SNU (add 7%; 1 won short = not registered; SNU also refunds excess and allows timely correction), Ewha (3–7 day receipt confirmation; Ewha notes that some transfers such as PayPal confirm in real time), Kookmin (send 3 days early). Sources in README · SUBMISSION.md.</p>
@@ -139,7 +140,7 @@ function pay() {
       ${paid ? receipt : row("Due date (납기)", due())}</dl>
       ${paid ? `<p class="success">${icon("shield")}Registration confirmed · exact amount received</p>` :
         expiredNow() ? `<button class="primary" disabled data-focus-key="pay">Expired — window closed</button>
-        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled; the expiry/return path is not exercised in this recorded run.</p>` :
+        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run.</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
         `<p class="hint">Funds are held, not taken: 1 CKB stays locked in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined or the invoice expires, no one can settle it and the hold is cancelled.</p>
@@ -158,7 +159,9 @@ function collect() {
   const matches = visible.filter(p => p.studentIdMatch).length;
   let body: string;
   if (phase === "pending") {
-    body = `<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>`;
+    body = expiredNow()
+      ? `<p class="hint">No payment arrived before this invoice's confirmation window expired. Ask the registrar to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run.</p>`
+      : `<p class="hint">No payment yet. Open <button data-tab="Pay" data-focus-key="goto-pay">Pay</button> and press Pay with Fiber first — this view unlocks when the payment is held.</p>`;
   } else if (inTransit) {
     body = `<p class="hint">Payment is in transit (posting / locking). The registrar view opens when the payment is received.</p>`;
   } else {
@@ -173,7 +176,7 @@ function collect() {
         <p class="${match ? "success" : "warning"}">${icon(match ? "check" : "cross")}${match ? "ID matched (test record fixture)" : "ID mismatch (not in registrar's record fixture)"}</p>
         ${state === "cancelled" ? "<p>Full amount returned to the parent in seconds</p>" :
           state === "paid" ? '<button data-tab="Pay" data-focus-key="goto-receipt">View receipt</button>' :
-          state === "expired" ? "<p>Deadline passed — this invoice expired, so confirmation is closed (the protocol expiry/return path is not exercised in this recorded run).</p>" :
+          state === "expired" ? "<p>Deadline passed — this invoice expired, so confirmation is closed. The registrar can ask the parent to pay a newly issued invoice for this term (re-issuing is not exercised in this recorded run).</p>" :
           `<button data-action="${index}" data-focus-key="action-${index}" class="${match ? "primary" : ""}" ${base !== "waiting" ? "disabled" : ""}>${match ? "Confirm registration" : "Refund"}</button>`}
         </article>`;
     }).join("");
@@ -187,7 +190,6 @@ function collect() {
     : `${visible.length} payment${visible.length === 1 ? "" : "s"} arrived · ${matches} matched · ${visible.length - matches} mismatch`;
   return `<section class="body">
     <h2>${heading}</h2>
-    <dl>${row("Due date", due())}</dl>
     ${body}</section>`;
 }
 function evidence() {
@@ -257,7 +259,7 @@ function aside() {
     ${stage(2, "lock", "Funds locked", current >= 2 ? "Received by the university" : "Held until ID verification", current >= 2 ? lockedLabel : undefined)}
     ${stage(3, "Collect", "Registrar review", expiredWaiting ? "Window expired — no registrar action accepted" : current === 3 ? "Waiting for registrar" : current === 4 ? "Student ID matched" : "Student ID check")}
     ${stage(4, "shield", current === 4 ? "Registration confirmed" : "Settlement", expiredWaiting ? "Closed — invoice expired" : current === 4 ? "Paid in full" : "Released on confirmation", current === 4 ? settledLabel : undefined)}
-    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed (the protocol expiry/return path is not exercised in the recorded run).</p>` : ""}</section>${refundTimeline}
+    </ol>${expiredWaiting ? `<p class="hint">Confirmation window expired: the invoice cannot be settled and registrar actions are closed. Ask the registrar to issue a new invoice for this term and pay that one (re-issuing is not exercised in the recorded run).</p>` : ""}</section>${refundTimeline}
     <section class="body network"><h2>${icon("network")}Fiber network</h2>
     <dl>${row("Network", "CKB Testnet")}${row("Channel ID", `<code>${short(trace.channelId)}</code>`)}</dl>
     <button data-tab="Evidence" data-focus-key="goto-evidence">View evidence ${icon("arrow")}</button></section>`;
