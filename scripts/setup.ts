@@ -152,7 +152,15 @@ async function main(): Promise<void> {
     }
   }
   await rename(extracted, binary);
+  // 배포본의 config 디렉터리도 함께 설치한다(테스트넷 설정은 config/testnet/config.yml에 있어야 scenario가 시작한다).
+  const extractedConfig = join(extractDir, "config");
+  if (existsSync(extractedConfig)) {
+    await rm(join(DIR, "config"), { recursive: true, force: true });
+    await rename(extractedConfig, join(DIR, "config"));
+  }
   await rm(extractDir, { recursive: true, force: true });
+  if (!existsSync(binary)) throw new Error("extract finished but fnn binary is missing");
+  if (!existsSync(config)) throw new Error("extract finished but config/testnet/config.yml is missing from the archive");
   verifyVersion(binary);
   await rm(join(DIR, "fnn-cli"), { force: true });
   console.log("ready:", binary);

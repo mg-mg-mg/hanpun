@@ -104,7 +104,7 @@ Pending(청구서 발행) ──pay──▶ Received(자금 잠김) ──confi
         └──deadline passes──▶ Expired(정산 불가; 프로토콜 규칙)
 ```
 
-*Expired는 Pending·Received 어느 상태에서든 기한이 지나면 호스팅 UI가 표시하는 오열이며, 기록 실행에서는 시도하지 않았고 스모크 테스트로만 검사한다. 만료된 hold의 반환은 프로토콜 규칙(hold invoice 문서)에 따른 것이며 관측된 것이 아니다.*
+*Expired는 Pending·Received 어느 상태에서든 기한이 지나면 호스팅 UI가 표시하는 상태이며, 기록 실행에서는 시도하지 않았고 스모크 테스트로만 검사한다. 만료된 hold의 반환은 프로토콜 규칙(hold invoice 문서)에 따른 것이며 관측된 것이 아니다.*
 
 | 상태 | 사용자에게 보이는 말 | Fiber RPC | 근거 |
 |---|---|---|---|

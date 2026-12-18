@@ -141,7 +141,7 @@ function pay() {
       ${paid ? receipt : row("Due date (납기)", due())}</dl>
       ${paid ? `<p class="success">${icon("shield")}Registration confirmed · exact amount received</p>` :
         expiredNow() ? `<button class="primary" disabled data-focus-key="pay">Expired — window closed</button>
-        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run. Before paying a new invoice, the registrar must confirm both that the old invoice shows Cancelled or Expired and that the channel's offered TLC is back to baseline, so no earlier hold is left open (this hosted replay cannot show live status).</p>` :
+        <p class="hint">The 3,600 s confirmation window has passed. Under Fiber's hold-invoice rule an expired invoice cannot be settled. Ask the registrar (university) to issue a new invoice for this term and pay that one; re-issuing is not exercised in this recorded run. Before paying a new invoice, ask the registrar to confirm that the old invoice is closed (Cancelled or Expired) and that no hold remains on the channel (this hosted replay cannot show live status).</p>` :
         phase === "waiting" ? `<button class="primary" data-tab="Collect" data-focus-key="goto-collect">Review as registrar ${icon("arrow")}</button>
         <p class="hint">Demo: opens the university's view of this same payment.</p>` :
         `<p class="hint">When you press Pay with Fiber, 1 CKB is locked (held, not taken) in a Fiber hold invoice until the registrar confirms Student ID ${escapeText(invoice.studentId)}. If it is declined, the registrar cancels the hold; if the invoice expires, Fiber's hold-invoice rule says no one can settle it (expiry itself is not exercised in this recorded run).</p>
@@ -252,7 +252,7 @@ function aside() {
   const refundReceipt = refunded && mismatchRun !== undefined && mismatchPayment !== undefined
     ? `<div class="refund-receipt"><h3>${icon("shield")}Refund receipt <small>second payment</small></h3><dl>${row("Payment hash", `<code class="hash">${escapeText(mismatchRun.hash)}</code>`)}${row("Student ID", escapeText(mismatchRun.studentId))}${row("Amount", money(mismatchPayment))}${row("Fiber amount", `${invoiceCkb} CKB`)}${row("Result", "Cancelled — full amount returned")}${row("Cancelled", `${seconds(mismatchRun.outcomeMs)} after the cancel call`)}${row("TLC back to baseline", `${seconds(trace.evidence.offeredTlcClearedMs)} after the cancel call`)}${row("Shortfall", `${escapeText(refundShortfall.toString())} shannon`)}</dl></div>`
     : "";
-  const refundTimeline = (secondShown || refunded) && mismatchRun !== undefined ? `<section class="body"><h2>Refund timeline <small>second payment</small></h2><ol>
+  const refundTimeline = tab === "Collect" && (secondShown || refunded) && mismatchRun !== undefined ? `<section class="body"><h2>Refund timeline <small>second payment</small></h2><ol>
     <li class="done"><span>${icon("check")}</span><div><strong>Invoice issued</strong><p>${escapeText(trace.term + " · " + mismatchRun.studentId)}</p></div></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Fiber payment</strong><p>Payment submitted</p></div></li>
     <li class="done"><span>${icon("check")}</span><div><strong>Funds locked</strong><p>Received by the university</p></div><b>${seconds(mismatchRun.lockMs)} after payment</b></li>

@@ -728,6 +728,10 @@ async function main(): Promise<void> {
         offeredBeforeRegCancel = regOfferedBefore;
       }
       beginHold(liveHold, hash); // 송금 전에 먼저 적는다 — send_payment 응답이 유실되어도 정리 단계가 이 해시를 안다.
+      // 이전 실행의 미해결 기록을 덮어쓰지 않는다 — 먼저 해소하고 파일을 지워야 새 결제를 추적한다.
+      if (existsSync(pendingPaymentPath)) {
+        throw new Error(".fnn/pending-payment.json holds an unresolved payment record — read it, resolve that invoice (cancel_invoice if Open/Received; otherwise confirm Cancelled/Expired and offered TLC back to baseline), then delete the file before starting a new payment");
+      }
       // 프로세스가 강제 종료되어도 해시를 찾을 수 있도록 발급 직후 파일로 남긴다(검증 끝나면 지운다).
       await writeFile(pendingPaymentPath, JSON.stringify({ paymentHash: hash, channelId, studentId: plan.studentId, issuedAt: new Date(invoiceIssuedAtMs).toISOString() }, null, 2));
       const sendStarted = Date.now();
@@ -937,11 +941,9 @@ async function main(): Promise<void> {
     const cleanupAction = holdCleanup(liveHold);
     const hash = liveHold.hash;
     if (hash !== undefined && cleanupAction === "skip-paid") {
-      console.log("cleanup: invoice", hash, "was already Paid before this later failure — no cancel attempted (a Paid invoice cannot be cancelled); check list_channels if another hold is suspected");
-      await clearPendingRecord(hash);
+      console.log("cleanup: invoice", hash, "was already Paid before this later failure — no cancel attempted; pending record kept at .fnn/pending-payment.json — check list_channels and remove the file after the later verification failure is resolved");
     } else if (hash !== undefined && cleanupAction === "skip-cancelled") {
-      console.log("cleanup: invoice", hash, "was already Cancelled before this later failure — no cancel attempted; confirm offered TLC is back to baseline (list_channels) before reusing this channel");
-      await clearPendingRecord(hash);
+      console.log("cleanup: invoice", hash, "was already Cancelled before this later failure — no cancel attempted; confirm offered TLC is back to baseline (list_channels) and remove .fnn/pending-payment.json before reusing this channel");
     } else if (hash !== undefined && cleanupAction === "cancel") {
       try {
         await b.call("cancel_invoice", [{ payment_hash: hash }]);
